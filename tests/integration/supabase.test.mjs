@@ -242,3 +242,46 @@ test("INT-11 feed interactions, follows and saved collections respect ownership"
   }));
   assert.deepEqual(result(await outsider.api.from("saved_posts").select("post_id").eq("post_id", post.id)), []);
 });
+
+test("INT-12 an abandoned cleanup lease is recovered without duplicate deletion", async (t) => {
+  const { GET } = await import("../../app/api/cron/cleanup-stories/route.ts");
+  const path = `${sender.id}/${randomUUID()}.png`;
+  const bucket = sender.api.storage.from("stories");
+
+  try {
+    result(await bucket.upload(path, image, { contentType: "image/png" }));
+    result(await sender.api.from("stories").insert({
+      user_id: sender.id, media_type: "image", media_url: bucket.getPublicUrl(path).data.publicUrl,
+      expires_at: new Date(Date.now() - 60_000).toISOString(),
+    }));
+    const jobs = result(await admin.rpc("claim_story_cleanup", { public_url_prefix: bucket.getPublicUrl("").data.publicUrl }));
+    assert.ok(jobs.some((job) => job.object_name === path));
+    assert.deepEqual(Buffer.from(await result(await bucket.download(path)).arrayBuffer()), image);
+
+    t.mock.property(process, "env", {
+      NEXT_PUBLIC_SUPABASE_URL: url.origin,
+      SUPABASE_SERVICE_ROLE_KEY: process.env.TECHMON_TEST_SERVICE_KEY,
+      CRON_SECRET: "synthetic-techmon-cron",
+    });
+    const request = new Request("http://127.0.0.1/api/cron/cleanup-stories", {
+      headers: { authorization: "Bearer synthetic-techmon-cron" },
+    });
+    const whileLeased = await GET(request);
+    assert.equal(whileLeased.status, 200);
+    assert.equal((await whileLeased.json()).cleanedUpCount, 0);
+
+    result(await admin.from("story_media_cleanup").update({
+      lease_until: new Date(Date.now() - 1000).toISOString(),
+    }).eq("object_name", path));
+    const recovered = await GET(request);
+    assert.equal(recovered.status, 200);
+    assert.equal((await recovered.json()).cleanedUpCount, 1);
+    assert.ok((await bucket.download(path)).error);
+    const repeated = await GET(request);
+    assert.equal(repeated.status, 200);
+    assert.equal((await repeated.json()).cleanedUpCount, 0);
+  } finally {
+    await admin.storage.from("stories").remove([path]);
+    await admin.from("story_media_cleanup").delete().eq("object_name", path);
+  }
+});

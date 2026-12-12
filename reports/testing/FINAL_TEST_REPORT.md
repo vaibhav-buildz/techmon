@@ -29,11 +29,11 @@ The tracker contains 18 issue groups, including 10 candidate fixes verified in t
 | --- | ---: | ---: | --- |
 | Node cron/API checks | 6 | 6 | Passed |
 | Embedded PostgreSQL case IDs | 19 | 19 | Passed |
-| Actual local Supabase service scenarios | 11 | 11 | Passed |
+| Actual local Supabase service scenarios | 12 | 12 | Passed |
 | Public Playwright workflows | 8 | 48 | Passed in Chromium, Firefox and WebKit at two viewport sizes |
 | Authenticated Playwright workflows | 4 | 24 | Passed in the same six configurations |
 | Canonical production HTTPS smoke | 5 | 5 | Passed |
-| Total | 53 | 113 | 113 passed, 0 failed, 0 skipped |
+| Total | 54 | 114 | 114 passed, 0 failed, 0 skipped |
 
 These totals use the final successful local runs and exclude earlier failing attempts. The authenticated Windows browser run logged a libuv shutdown assertion after reporting all cases passed. The command exited successfully. GitHub Actions provides a Linux check.
 

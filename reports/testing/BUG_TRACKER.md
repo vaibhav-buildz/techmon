@@ -28,7 +28,7 @@ Priority ranges from P0 (critical) to P3 (low). Candidate fixes are verified in 
 | Issue | Phase 2 status |
 | --- | --- |
 | BUG-09 | Canonical domain and source references verified. Old alias and live provider dashboards remain open. |
-| BUG-10 | Candidate uses leased cleanup jobs and the actual Storage API. Hosted cron credentials and schedule verification remain open. |
+| BUG-10 | Candidate uses leased cleanup jobs and the actual Storage API. INT-12 verified recovery from an abandoned lease and no duplicate deletion. Hosted cron credentials and schedule verification remain open. |
 | BUG-11 | Candidate migrations and the application restore were rehearsed locally. Hosted parity and isolated Vercel preview remain open. |
 | BUG-12 | Candidate denies Data API and Storage access to restricted sessions, and signs users out in the app. Cross-device Auth token revocation remains open. |
 | BUG-13 | Candidate scopes message updates, serializes votes and protects notification payloads. Broader anti-abuse and full browser messaging remain open. |
