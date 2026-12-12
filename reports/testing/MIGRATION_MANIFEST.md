@@ -17,3 +17,4 @@ Apply the bootstrap only to a new database or after separately verifying the mig
 | 11 | 20261212123523_reconcile_group_and_story_rows.sql | 3685e89e71494f72c4c2f92012aa0b1d710ec874c3aaa6ec52f69e8fa3b034b1 |
 | 12 | 20261212124325_bind_notifications_to_authorized_events.sql | 74484a2e3c7618503d19346d67e853d0f8f51b4f8477fd94e2d444d4f91c074e |
 | 13 | 20261212162418_fix_group_membership_removal.sql | 50252372f3eb517d64ece619972add2586ec4fc980e3b057d322a721ee9e6f0e |
+| 14 | 20261212164021_index_messages_by_conversation_created_at.sql | 3f22d52a34c43ca2f6ed438e750bab9927fcb77999c91698a68b66c1bc1ef021 |

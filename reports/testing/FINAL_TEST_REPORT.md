@@ -50,3 +50,7 @@ ESLint reported 0 errors and 54 individually documented image warnings. TypeScri
 - Two disposable users signed in from separate browser contexts. The sender started the conversation from the recipient's profile and sent a text message using the accessible Send message button. The recipient saw it without reloading, and the local Data API confirmed the persisted read flag.
 - The direct-message workflow is one unique scenario with six successful executions across desktop and mobile Chromium, Firefox and WebKit. It covers live text delivery and the stored read state. Attachment lifecycle, live notification latency and hosted Realtime are still separate checks.
 - The full authenticated browser rerun passed all 36 executions across six unique scenarios. This count includes the six messaging executions above. All 13 Supabase integrations, six Node tests and 19 embedded SQL case IDs passed. The build and TypeScript checks passed, and lint returned zero errors with 54 documented warnings.
+
+### Message index migration
+
+The disposable database applied migration `20261212164021` and the resulting B-tree definition matched the measured query plan. All 14 normalized migration checksums matched the manifest. The 13 integration scenarios and six messaging browser instances passed again after the migration. These are reruns of the scenarios above. See the [query-plan comparison](PERFORMANCE_REPORT.md#direct-message-query-plans).
