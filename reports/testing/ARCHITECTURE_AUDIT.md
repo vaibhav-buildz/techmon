@@ -1,4 +1,4 @@
-﻿# Architecture audit
+# Architecture audit
 
 Audit date: 12 December 2026, India Standard Time. Baseline: `f364650` on `master`.
 
@@ -19,3 +19,7 @@ The active production domain is `techmon-beta.vercel.app`. The supplied `techmon
 Local `.env.local` and Vercel project metadata showed `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` by name. `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` were absent from both inventories. Tests set loopback and synthetic values explicitly.
 
 The repository provides an archive for posts. Account deletion and a user-facing theme switch were not found. The advertised release license link points to a file absent from the checkout. See [the feature matrix](FEATURE_TEST_MATRIX.md) for reviewed and unverified runtime flows.
+
+## Phase 2
+
+Phase 2 restores a dedicated Supabase CLI stack containing PostgreSQL 17, Auth, PostgREST, Storage, Realtime and Mailpit. CI provisions the same stack independently. Account synchronization runs outside the Auth notification callback. Story cleanup claims durable jobs and calls the Storage API. Job application notification creation is part of the database transaction.

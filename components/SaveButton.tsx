@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { Bookmark, ChevronDown, Plus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
@@ -36,9 +36,11 @@ export default function SaveButton({
 
   const isSavedToAny = savedCollectionIds.length > 0;
 
-  useEffect(() => {
+  const [previousSavedCollectionIds, setPreviousSavedCollectionIds] = useState(initialSavedCollectionIds);
+  if (previousSavedCollectionIds !== initialSavedCollectionIds) {
+    setPreviousSavedCollectionIds(initialSavedCollectionIds);
     setSavedCollectionIds(initialSavedCollectionIds);
-  }, [initialSavedCollectionIds]);
+  }
 
   const fetchCollections = async () => {
     const { data, error } = await supabase

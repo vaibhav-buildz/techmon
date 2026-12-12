@@ -30,11 +30,8 @@ export default function StoriesBar({ userId, userProfile }: Props) {
   // Capture modal state
   const [captureModalOpen, setCaptureModalOpen] = useState(false);
 
-  const fetchStories = useCallback(async (isInitialLoad = false) => {
-    try {
-      if (isInitialLoad) setLoading(true);
-
-      // 1. Get followed user IDs
+  const fetchStories = useCallback(async () => {
+    // 1. Get followed user IDs
       const { data: followData, error: followError } = await supabase
         .from("follows")
         .select("following_id")
@@ -56,9 +53,7 @@ export default function StoriesBar({ userId, userProfile }: Props) {
       if (storiesError) throw storiesError;
 
       if (!storiesData || storiesData.length === 0) {
-        setStoryGroups([]);
-        setMyStories([]);
-        return;
+        return { storyGroups: [], ownStories: [], viewedIds: new Set<string>() };
       }
 
       // 3. Fetch profiles for story authors
@@ -89,7 +84,6 @@ export default function StoriesBar({ userId, userProfile }: Props) {
       const viewedIds = new Set(
         viewsData?.map((v) => v.story_id) || []
       );
-      setViewedStoryIds(viewedIds);
 
       // 5. Group stories by user
       const groupMap = new Map<string, Story[]>();
@@ -101,7 +95,6 @@ export default function StoriesBar({ userId, userProfile }: Props) {
 
       // Separate own stories
       const ownStories = groupMap.get(userId) || [];
-      setMyStories(ownStories);
 
       // Build groups for followed users (exclude self — self is rendered as the "+" item)
       const followedGroups: StoryGroup[] = [];
@@ -128,24 +121,27 @@ export default function StoriesBar({ userId, userProfile }: Props) {
         return 0;
       });
 
-      setStoryGroups(followedGroups);
-    } catch (err: any) {
-      console.error("[StoriesBar] Error fetching stories:", err);
-      setError("Failed to load stories.");
-      setTimeout(() => setError(null), 3000);
-    } finally {
-      setLoading(false);
-    }
+      return { storyGroups: followedGroups, ownStories, viewedIds };
   }, [userId]);
 
+  const [refreshVersion, setRefreshVersion] = useState(0);
   useEffect(() => {
-    fetchStories(true); // initial load with skeleton
-  }, [fetchStories]);
+    let active = true;
+    void fetchStories().then((result) => {
+      if (!active) return;
+      setStoryGroups(result.storyGroups);
+      setMyStories(result.ownStories);
+      setViewedStoryIds(result.viewedIds);
+      setError(null);
+    }).catch(() => {
+      if (active) setError("Failed to load stories.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchStories, refreshVersion]);
 
-  // Called when a story is successfully created via the capture modal
-  const handleStoryCreated = useCallback(() => {
-    fetchStories(false); // refetch without skeleton
-  }, [fetchStories]);
+  const handleStoryCreated = () => setRefreshVersion(version => version + 1);
 
   // Build the full viewer groups array (self first, then followed)
   const allViewerGroups: StoryGroup[] = [];
@@ -327,7 +323,7 @@ export default function StoriesBar({ userId, userProfile }: Props) {
           onClose={() => {
             setViewerOpen(false);
             // Refresh to update viewed states
-            fetchStories();
+            handleStoryCreated();
           }}
           onStoryViewed={handleStoryViewed}
         />

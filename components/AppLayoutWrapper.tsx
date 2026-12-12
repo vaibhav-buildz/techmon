@@ -1,5 +1,8 @@
 "use client";
 
+import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
+import { checkAccountAccess } from "@/lib/accountAccess";
+import type { UserProfile } from "@/lib/types";
 import { useState, useEffect, useCallback, createContext, useContext } from "react";
 import { supabase } from "@/lib/supabase";
 import TopNavbar from "./TopNavbar";
@@ -9,9 +12,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { logLogin, clearLoginSession } from "@/lib/logLogin";
 
 type AppContextType = {
-  user: any;
-  profile: any;
-  refreshProfile: (optimisticProfile?: any) => Promise<any>;
+  user: User | null;
+  profile: UserProfile | null;
+  refreshProfile: (optimisticProfile?: UserProfile) => Promise<UserProfile | null>;
 };
 
 const AppContext = createContext<AppContextType>({
@@ -23,13 +26,13 @@ const AppContext = createContext<AppContextType>({
 export const useAppProfile = () => useContext(AppContext);
 
 export default function AppLayoutWrapper({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const pathname = usePathname();
   const router = useRouter();
 
-  const refreshProfile = useCallback(async (optimisticProfile?: any) => {
+  const refreshProfile = useCallback(async (optimisticProfile?: UserProfile) => {
     if (optimisticProfile && optimisticProfile.username) {
       setProfile(optimisticProfile);
     }
@@ -38,7 +41,7 @@ export default function AppLayoutWrapper({ children }: { children: React.ReactNo
       const { data: { session } } = await supabase.auth.getSession();
       currentUserId = session?.user?.id;
       if (!currentUserId) return null;
-      setUser(session?.user);
+      setUser(session?.user ?? null);
     }
 
     try {
@@ -66,81 +69,51 @@ export default function AppLayoutWrapper({ children }: { children: React.ReactNo
   }, [user?.id]);
 
   useEffect(() => {
-    const fetchSession = async () => {
+    let revision = 0;
+    let scheduled: ReturnType<typeof setTimeout> | undefined;
+
+    const synchronize = async (event: AuthChangeEvent, session: Session | null, expectedRevision: number) => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        setUser(session?.user || null);
-
-        if (session?.user) {
-          let { data: profileData } = await supabase
-            .from("profiles")
-            .select("id, name, avatar_url, username, is_admin")
-            .eq("id", session.user.id)
-            .maybeSingle();
-
-          if (profileData && profileData.username) {
-            setProfile(profileData);
-            addAccount(session, profileData);
-          } else {
-            setProfile(null);
-          }
-        } else {
+        if (!session || !(await checkAccountAccess(session.user.id))) {
+          if (revision !== expectedRevision) return;
+          if (event === "SIGNED_OUT") clearLoginSession();
+          setUser(null);
           setProfile(null);
+          return;
         }
+
+        const { data, error } = await supabase.from("profiles")
+          .select("id, name, avatar_url, username, is_admin").eq("id", session.user.id).maybeSingle();
+        if (error) throw error;
+        if (revision !== expectedRevision) return;
+
+        setUser(session.user);
+        setProfile(data?.username ? data : null);
+        addAccount(session, data);
+        if (event === "SIGNED_IN") void logLogin(session.user.id, session.access_token, event).catch(console.error);
       } catch (error) {
-        console.error("Error fetching session/profile:", error);
+        if (revision !== expectedRevision) return;
+        console.error("Error checking account session:", error);
+        setUser(null);
+        setProfile(null);
       } finally {
-        setLoading(false);
+        if (revision === expectedRevision) setLoading(false);
       }
     };
 
-    fetchSession();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      const newUser = session?.user || null;
-      setUser((prevUser: any) => (prevUser?.id !== newUser?.id ? newUser : prevUser));
-
-      if (session?.user) {
-        if (event === "SIGNED_IN") {
-          logLogin(session.user.id, session.access_token, event).catch(console.error);
-        }
-        let { data: profileData } = await supabase
-          .from("profiles")
-          .select("id, name, avatar_url, username, is_admin")
-          .eq("id", session.user.id)
-          .maybeSingle();
-        
-        if (profileData && profileData.username) {
-          setProfile((prevProfile: any) => {
-            if (
-              prevProfile?.id === profileData.id &&
-              prevProfile?.username === profileData.username &&
-              prevProfile?.name === profileData.name &&
-              prevProfile?.avatar_url === profileData.avatar_url &&
-              prevProfile?.is_admin === profileData.is_admin
-            ) {
-              return prevProfile;
-            }
-            return profileData;
-          });
-          addAccount(session, profileData);
-        } else {
-          setProfile(null);
-        }
-      } else {
-        if (event === "SIGNED_OUT") {
-          clearLoginSession();
-        }
-        setProfile(null);
-      }
-      setLoading(false);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const expectedRevision = ++revision;
+      clearTimeout(scheduled);
+      // Defer network and auth operations until the Supabase auth callback releases its lock.
+      scheduled = setTimeout(() => void synchronize(event, session, expectedRevision), 0);
     });
 
     return () => {
+      revision += 1;
+      clearTimeout(scheduled);
       subscription.unsubscribe();
     };
   }, []);
-
   // Central guard: If user is authenticated but has no profile row, redirect to /onboarding
   useEffect(() => {
     if (loading) return;

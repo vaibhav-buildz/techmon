@@ -14,6 +14,7 @@
   "auth": {
     "site_url": "http://127.0.0.1:3100",
     "additional_redirect_urls": ["http://127.0.0.1:3100/auth/callback", "http://127.0.0.1:3100/reset-password"],
+    "rate_limit": { "email_sent": 100 },
     "email": { "enable_confirmations": true }
   },
   "analytics": { "enabled": false }

@@ -1,9 +1,10 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Project } from "@/lib/types";
-import { X, Upload, Plus, Trash2, GitBranch, ExternalLink, Image as ImageIcon, Loader2 } from "lucide-react";
+import { X, Upload, Plus, Trash2, GitBranch, ExternalLink, Loader2 } from "lucide-react";
 
 type Props = {
   isOpen: boolean;
@@ -13,7 +14,11 @@ type Props = {
   onProjectSaved: () => void;
 };
 
-export default function ProjectModal({
+export default function ProjectModal(props: Props) {
+  return props.isOpen ? <ProjectModalContent key={props.projectToEdit?.id} {...props} /> : null;
+}
+
+function ProjectModalContent({
   isOpen,
   onClose,
   currentUserId,
@@ -22,66 +27,32 @@ export default function ProjectModal({
 }: Props) {
   const isEditing = Boolean(projectToEdit);
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState(projectToEdit?.title ?? "");
+  const [description, setDescription] = useState(projectToEdit?.description ?? "");
   const [techInput, setTechInput] = useState("");
-  const [techStack, setTechStack] = useState<string[]>([]);
-  const [githubUrl, setGithubUrl] = useState("");
-  const [liveUrl, setLiveUrl] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [techStack, setTechStack] = useState<string[]>(projectToEdit?.tech_stack ?? []);
+  const [githubUrl, setGithubUrl] = useState(projectToEdit?.github_url ?? "");
+  const [liveUrl, setLiveUrl] = useState(projectToEdit?.live_url ?? "");
+  const [imageUrl, setImageUrl] = useState(projectToEdit?.image_url ?? "");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Pre-fill when projectToEdit changes
-  useEffect(() => {
-    if (projectToEdit) {
-      setTitle(projectToEdit.title || "");
-      setDescription(projectToEdit.description || "");
-      setTechStack(Array.isArray(projectToEdit.tech_stack) ? projectToEdit.tech_stack : []);
-      setGithubUrl(projectToEdit.github_url || "");
-      setLiveUrl(projectToEdit.live_url || "");
-      setImageUrl(projectToEdit.image_url || "");
-    } else {
-      resetForm();
-    }
-  }, [projectToEdit, isOpen]);
 
   // Handle escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key === "Escape") onClose();
     };
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown);
     }
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
-  const resetForm = () => {
-    setTitle("");
-    setDescription("");
-    setTechInput("");
-    setTechStack([]);
-    setGithubUrl("");
-    setLiveUrl("");
-    setImageUrl("");
-    setImageFile(null);
-    setUploadingImage(false);
-    setSubmitting(false);
-    setDeleting(false);
-    setConfirmDelete(false);
-    setError(null);
-  };
-
-  const handleClose = () => {
-    resetForm();
-    onClose();
-  };
+  const handleClose = onClose;
 
   const handleAddTechTag = () => {
     const trimmed = techInput.trim().replace(/,/g, "");
@@ -105,30 +76,19 @@ export default function ProjectModal({
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    setImageFile(file);
     setUploadingImage(true);
     setError(null);
 
     try {
       const fileExt = file.name.split(".").pop();
       const fileName = `${currentUserId}_${Date.now()}.${fileExt}`;
-      const filePath = `project_images/${fileName}`;
+      const filePath = `${currentUserId}/project_images/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from("projects")
         .upload(filePath, file, { upsert: true });
 
-      if (uploadError) {
-        // Fallback: convert file to Base64 data URL if storage bucket fails/doesn't exist
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setImageUrl(reader.result as string);
-          setUploadingImage(false);
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
+      if (uploadError) throw uploadError;
 
       const { data: publicUrlData } = supabase.storage
         .from("projects")
@@ -137,8 +97,9 @@ export default function ProjectModal({
       if (publicUrlData?.publicUrl) {
         setImageUrl(publicUrlData.publicUrl);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[ProjectModal] Image upload error:", err);
+      setError(getErrorMessage(err) || "Could not upload the project image.");
     } finally {
       setUploadingImage(false);
     }
@@ -183,9 +144,9 @@ export default function ProjectModal({
 
       onProjectSaved();
       handleClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[ProjectModal] Error saving project:", err);
-      setError(err.message || "Failed to save project. Please try again.");
+      setError(getErrorMessage(err) || "Failed to save project. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -207,9 +168,9 @@ export default function ProjectModal({
 
       onProjectSaved();
       handleClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[ProjectModal] Error deleting project:", err);
-      setError(err.message || "Failed to delete project.");
+      setError(getErrorMessage(err) || "Failed to delete project.");
     } finally {
       setDeleting(false);
       setConfirmDelete(false);

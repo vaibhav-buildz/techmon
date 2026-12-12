@@ -1,4 +1,4 @@
-﻿# Deployment checklist
+# Deployment checklist
 
 - [x] Locate the connected GitHub repository, its default `master` branch and the Vercel production deployment.
 - [x] Identify the working production domain and run read-only HTTPS smoke checks.
@@ -16,3 +16,13 @@
 - [ ] Promote only after verified preview results and rollback readiness. Run public-only smoke checks after promotion.
 
 Vercel deployment history currently offers prior production rollback candidates. The database rollback procedure and the application-to-database compatibility window remain unverified.
+
+## Phase 2
+
+- [x] Restore the dedicated local stack and rehearse candidate migrations.
+- [x] Restore an application-scoped backup into a separate disposable database.
+- [x] Open [draft PR #1](https://github.com/vaibhav-buildz/techmon/pull/1) to `master`.
+- [x] Clear all ESLint errors and document the image warnings.
+- [ ] Provision a distinct hosted Preview backend and verify its resolved settings.
+- [ ] Verify both OAuth providers, hosted email, cleanup credentials and rollback with disposable accounts.
+- [ ] Complete the remaining authenticated UI workflows, reconcile hosted grants and policies, and verify Storage object recovery.

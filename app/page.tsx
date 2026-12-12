@@ -1,5 +1,7 @@
 "use client";
 
+import type { PostRow } from "@/lib/types";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -57,7 +59,7 @@ export default function Home() {
       const userIds = new Set(postsData.map(p => p.user_id));
 
       const sharedPostIds = postsData.filter(p => p.type === "repost" && p.shared_post_id).map(p => p.shared_post_id);
-      let sharedPostsData: any[] = [];
+      let sharedPostsData: PostRow[] = [];
       if (sharedPostIds.length > 0) {
         const { data: spData } = await supabase.from('posts').select('*').in('id', sharedPostIds);
         if (spData) {
@@ -77,7 +79,7 @@ export default function Home() {
       const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
 
       // 4. Fetch likes
-      let likesData: any[] = [];
+      let likesData: { post_id: string; user_id: string }[] = [];
       if (postIds.length > 0) {
         const { data: fetchLikesData, error: likesError } = await supabase
           .from("likes")
@@ -92,7 +94,7 @@ export default function Home() {
       }
 
       // 4. Fetch comments count
-      let commentsData: any[] = [];
+      let commentsData: { post_id: string }[] = [];
       if (postIds.length > 0) {
         const { data: fetchCommentsData, error: commentsError } = await supabase
           .from("comments")
@@ -107,7 +109,7 @@ export default function Home() {
       }
 
       // 5. Fetch if reposted by me
-      let myRepostsData: any[] = [];
+      let myRepostsData: { shared_post_id: string }[] = [];
       if (postIds.length > 0) {
         const targetPostIds = postsData.map(p => p.type === "repost" && p.shared_post_id ? p.shared_post_id : p.id);
         const { data: fetchRepostsData, error: repostsError } = await supabase
@@ -125,7 +127,7 @@ export default function Home() {
       }
 
       // 6. Fetch saved posts
-      let savedPostsData: any[] = [];
+      let savedPostsData: { post_id: string; collection_id: string }[] = [];
       if (postIds.length > 0 && currentUserId) {
         const { data: fetchSavedData, error: savedError } = await supabase
           .from("saved_posts")
@@ -189,8 +191,8 @@ export default function Home() {
       });
 
       setPosts(mergedPosts as Post[]);
-    } catch (err: any) {
-      console.error("Posts fetch failed:", err.message);
+    } catch (err) {
+      console.error("Posts fetch failed:", getErrorMessage(err));
     } finally {
       setPostsLoading(false);
     }
@@ -201,7 +203,7 @@ export default function Home() {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
     const search = typeof window !== "undefined" ? window.location.search : "";
     if (hash.includes("type=recovery") || search.includes("type=recovery")) {
-      window.location.href = `/reset-password${hash || search}`;
+      window.location.replace(new URL(`/reset-password${hash || search}`, window.location.origin));
       return;
     }
 
@@ -232,7 +234,7 @@ export default function Home() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
         const currentHash = typeof window !== "undefined" ? window.location.hash : "";
-        window.location.href = `/reset-password${currentHash}`;
+        window.location.replace(new URL(`/reset-password${currentHash}`, window.location.origin));
         return;
       }
       const uid = session?.user?.id || null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -16,7 +17,11 @@ type Props = {
   onEdit?: (job: JobListing) => void;
 };
 
-export default function JobDetailModal({
+export default function JobDetailModal(props: Props) {
+  return props.isOpen ? <JobDetailModalContent {...props} /> : null;
+}
+
+function JobDetailModalContent({
   isOpen,
   onClose,
   job,
@@ -28,7 +33,7 @@ export default function JobDetailModal({
   const [showApplyForm, setShowApplyForm] = useState(false);
   const [applicantNote, setApplicantNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [hasApplied, setHasApplied] = useState(false);
+  const [hasApplied, setHasApplied] = useState(Boolean(job?.hasApplied));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,9 +54,6 @@ export default function JobDetailModal({
     };
 
     if (isOpen) {
-      setShowApplyForm(false);
-      setApplicantNote("");
-      setError(null);
       checkAppliedStatus();
     }
   }, [isOpen, job, currentUserId]);
@@ -102,35 +104,13 @@ export default function JobDetailModal({
 
       if (appError) throw appError;
 
-      // 2. Fetch applicant profile name to construct clean notification
-      let applicantName = "Someone";
-      const { data: appProfile } = await supabase
-        .from("profiles")
-        .select("name")
-        .eq("id", currentUserId)
-        .maybeSingle();
-      if (appProfile?.name) applicantName = appProfile.name;
-
-      // 3. Notify the job poster (if not applying to own post)
-      if (job.posted_by !== currentUserId) {
-        const { error: notifErr } = await supabase.from("notifications").insert({
-          recipient_id: job.posted_by,
-          actor_id: currentUserId,
-          type: "job_application",
-          post_id: job.id,
-        });
-
-        if (notifErr) {
-          console.warn("[JobDetailModal] Notification insert warning:", notifErr);
-        }
-      }
 
       setHasApplied(true);
       setShowApplyForm(false);
       if (onApplicationSubmitted) onApplicationSubmitted();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[JobDetailModal] Error applying to job:", err);
-      setError(err.message || "Failed to submit application.");
+      setError(getErrorMessage(err) || "Failed to submit application.");
     } finally {
       setSubmitting(false);
     }
@@ -286,7 +266,7 @@ export default function JobDetailModal({
                 Submit In-App Application
               </h4>
               <p className="text-xs font-sans text-muted">
-                Send your profile details directly to {job.company}'s hiring team.
+                Send your profile details directly to {job.company}&apos;s hiring team.
               </p>
               <textarea
                 rows={3}

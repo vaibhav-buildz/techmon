@@ -1,30 +1,15 @@
 "use client";
 
+import type { User } from "@supabase/supabase-js";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import CreatePostModal from "./CreatePostModal";
 import CameraCaptureModal from "./CameraCaptureModal";
 import SearchModal from "./SearchModal";
 import NotificationsPanel from "./NotificationsPanel";
-import { 
-  House, 
-  Clapperboard, 
-  MessageCircle, 
-  Search, 
-  Heart, 
-  PlusSquare,
-  Plus,
-  CircleUserRound,
-  Camera,
-  SquarePen,
-  Briefcase,
-  Users2,
-  Image as ImageIcon,
-  StickyNote,
-} from "lucide-react";
-
+import { House, Clapperboard, MessageCircle, Search, Heart, PlusSquare, Plus, CircleUserRound, Camera, Briefcase, Users2, Image as ImageIcon, StickyNote } from "lucide-react";
 
 type UserProfile = {
   id: string;
@@ -35,13 +20,12 @@ type UserProfile = {
 };
 
 type Props = {
-  user: any;
+  user: User | null;
   profile: UserProfile | null;
 };
 
 export default function TopNavbar({ user, profile }: Props) {
   const pathname = usePathname();
-  const router = useRouter();
   
   // Modals state
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
@@ -52,8 +36,6 @@ export default function TopNavbar({ user, profile }: Props) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [createPostInitialType, setCreatePostInitialType] = useState<"note" | "media">("media");
-
-
 
   useEffect(() => {
     if (!user) return;
@@ -117,7 +99,6 @@ export default function TopNavbar({ user, profile }: Props) {
       supabase.removeChannel(channel);
     };
   }, [user]);
-
 
   const navItems = [
     { label: "Home", icon: House, href: "/" },

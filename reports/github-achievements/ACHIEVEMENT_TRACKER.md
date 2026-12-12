@@ -31,7 +31,7 @@ Arctic Code Vault Contributor and Mars 2020 Helicopter Mission recognize histori
 
 | Discussion | Status | Next milestone |
 | --- | --- | --- |
-| [Supabase #34254, orphaned Storage objects](https://github.com/orgs/supabase/discussions/34254) | Open and unanswered at audit time. A draft on preventing orphaned story uploads is held locally for approval. | If posted after approval, record the comment URL and check whether GitHub marks it as the answer. [Support reply](https://github.com/supabase/supabase/discussions/34254#discussioncomment-17611835) |
+| [Supabase #34254, orphaned Storage objects](https://github.com/orgs/supabase/discussions/34254) | Open and unanswered at audit time. The reply about preventing orphaned story uploads remains a draft by request. | No comment published and no accepted answer recorded. [Support reply](https://github.com/supabase/supabase/discussions/34254#discussioncomment-17611835) |
 | [Supabase #41329, sign-in hangs despite creating a session](https://github.com/orgs/supabase/discussions/41329) | Open and unanswered. An existing reply already covers the upstream fix. | Revisit only if TechMon produces new, version-specific evidence that helps the author. |
 
 Accepted answers recorded in this workflow: **0**.

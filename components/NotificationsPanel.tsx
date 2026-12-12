@@ -220,7 +220,7 @@ export default function NotificationsPanel({ isOpen, onClose, userId, onRead }: 
         if (error) throw error;
       }
       window.dispatchEvent(new Event('postUpdated')); // Refresh grid in background
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       // Revert optimistic update
       setSelectedPost({
@@ -274,7 +274,7 @@ export default function NotificationsPanel({ isOpen, onClose, userId, onRead }: 
             ) : notifications.length === 0 ? (
               <div className="p-8 text-center text-gray-500 text-sm flex flex-col items-center gap-3">
                 <Bell className="w-8 h-8 text-gray-300" />
-                <p>You don't have any notifications yet.</p>
+                <p>You don&apos;t have any notifications yet.</p>
               </div>
             ) : (
               <div className="divide-y divide-border">

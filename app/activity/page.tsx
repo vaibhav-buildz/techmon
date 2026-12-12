@@ -1,5 +1,7 @@
 "use client";
 
+import type { PostRow } from "@/lib/types";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -15,7 +17,7 @@ export default function ActivityPage() {
   const [activeTab, setActiveTab] = useState<"saved" | "liked">("saved");
   
   // Collections & Saved Posts state
-  const [collections, setCollections] = useState<any[]>([]);
+  const [collections, setCollections] = useState<{ id: string; name: string }[]>([]);
   const [activeCollectionId, setActiveCollectionId] = useState<string>("all");
   const [savedPosts, setSavedPosts] = useState<Post[]>([]);
   const [savedPostsLoading, setSavedPostsLoading] = useState(true);
@@ -54,7 +56,7 @@ export default function ActivityPage() {
       const userIds = new Set(postsData.map(p => p.user_id));
 
       const sharedPostIds = postsData.filter(p => p.type === "repost" && p.shared_post_id).map(p => p.shared_post_id);
-      let sharedPostsData: any[] = [];
+      let sharedPostsData: PostRow[] = [];
       if (sharedPostIds.length > 0) {
         const { data: spData } = await supabase
           .from('posts')
@@ -74,7 +76,7 @@ export default function ActivityPage() {
 
       const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
 
-      let likesData: any[] = [];
+      let likesData: { post_id: string; user_id: string }[] = [];
       const { data: fetchLikesData, error: likesError } = await supabase
         .from("likes")
         .select("post_id, user_id")
@@ -84,7 +86,7 @@ export default function ActivityPage() {
         likesData = fetchLikesData;
       }
 
-      let commentsData: any[] = [];
+      let commentsData: { post_id: string }[] = [];
       const { data: fetchCommentsData, error: commentsError } = await supabase
         .from("comments")
         .select("post_id")
@@ -94,7 +96,7 @@ export default function ActivityPage() {
         commentsData = fetchCommentsData;
       }
 
-      let savedData: any[] = [];
+      let savedData: { post_id: string; collection_id: string }[] = [];
       const { data: fetchSavedData, error: savedError } = await supabase
         .from("saved_posts")
         .select("post_id, collection_id")
@@ -140,14 +142,14 @@ export default function ActivityPage() {
       });
 
       return mergedPosts as Post[];
-    } catch (err: any) {
-      console.error("Posts fetch failed:", err.message);
+    } catch (err) {
+      console.error("Posts fetch failed:", getErrorMessage(err));
       return [];
     }
   }, []);
 
   const loadSavedPosts = useCallback(async (userId: string) => {
-    setSavedPostsLoading(true);
+
     let query = supabase.from("saved_posts").select("post_id").eq("user_id", userId).order("created_at", { ascending: false });
     
     if (activeCollectionId !== "all") {
@@ -156,19 +158,16 @@ export default function ActivityPage() {
     
     const { data: savedData, error: savedError } = await query;
     if (savedError || !savedData || savedData.length === 0) {
-      setSavedPosts([]);
-      setSavedPostsLoading(false);
-      return;
+      return [];
     }
     
     const postIds = savedData.map(s => s.post_id);
     const data = await fetchPostsData(userId, postIds);
-    setSavedPosts(data);
-    setSavedPostsLoading(false);
+    return data;
   }, [activeCollectionId, fetchPostsData]);
 
   const loadLikedPosts = useCallback(async (userId: string) => {
-    setLikedPostsLoading(true);
+
     const { data: likedData, error: likedError } = await supabase
       .from("likes")
       .select("post_id")
@@ -176,9 +175,7 @@ export default function ActivityPage() {
       .order("created_at", { ascending: false });
       
     if (likedError || !likedData || likedData.length === 0) {
-      setLikedPosts([]);
-      setLikedPostsLoading(false);
-      return;
+      return [];
     }
     
     const postIds = likedData.map(l => l.post_id);
@@ -187,8 +184,7 @@ export default function ActivityPage() {
     // Maintain original ordered list of likes (most recently liked first)
     const sortedData = data.sort((a, b) => postIds.indexOf(a.id) - postIds.indexOf(b.id));
     
-    setLikedPosts(sortedData);
-    setLikedPostsLoading(false);
+    return sortedData;
   }, [fetchPostsData]);
 
   const handleDeleteCollection = async (collectionId: string) => {
@@ -217,19 +213,26 @@ export default function ActivityPage() {
 
   useEffect(() => {
     if (!currentUserId) return;
-    if (activeTab === "saved") {
-      loadSavedPosts(currentUserId);
-    } else if (activeTab === "liked") {
-      loadLikedPosts(currentUserId);
-    }
-  }, [activeTab, currentUserId, activeCollectionId, loadSavedPosts, loadLikedPosts]);
+    let active = true;
+    if (activeTab === "saved") void loadSavedPosts(currentUserId).then(posts => {
+      if (!active) return;
+      setSavedPosts(posts);
+      setSavedPostsLoading(false);
+    });
+    if (activeTab === "liked") void loadLikedPosts(currentUserId).then(posts => {
+      if (!active) return;
+      setLikedPosts(posts);
+      setLikedPostsLoading(false);
+    });
+    return () => { active = false; };
+  }, [activeTab, currentUserId, loadSavedPosts, loadLikedPosts]);
 
   // Listen for custom events from Modals
   useEffect(() => {
     if (!currentUserId) return;
     const handleRefresh = () => {
-      if (activeTab === "saved") loadSavedPosts(currentUserId);
-      else if (activeTab === "liked") loadLikedPosts(currentUserId);
+      if (activeTab === "saved") void loadSavedPosts(currentUserId).then(setSavedPosts);
+      else if (activeTab === "liked") void loadLikedPosts(currentUserId).then(setLikedPosts);
     };
 
     window.addEventListener('postCreated', handleRefresh);

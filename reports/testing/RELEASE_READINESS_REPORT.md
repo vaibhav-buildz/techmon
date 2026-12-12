@@ -1,4 +1,4 @@
-﻿# Release readiness
+# Release readiness
 
 **NOT PRODUCTION READY**
 
@@ -13,3 +13,7 @@ Release gates remain open:
 5. Resolve the supplied public alias or confirm the current production URL for clients and OAuth configuration.
 
 The remediation branch can be reviewed and rerun locally. It should not be merged or promoted while these gates remain open.
+
+## Phase 2
+
+**NOT PRODUCTION READY.** The candidate clears local lint errors and runs against actual disposable Supabase services. The production release and hosted database remain unchanged. PR #1 remains a draft. Complete functional coverage, hosted Preview isolation, live OAuth, hosted schema/backup compatibility and the outstanding security and operational checks remain release gates.

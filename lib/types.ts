@@ -191,3 +191,5 @@ export type GroupPost = {
 };
 
 
+
+export type PostRow = Pick<Post, "id" | "user_id" | "type" | "content" | "created_at" | "background" | "code_lang" | "media_url" | "media_type" | "shared_post_id" | "archived">;

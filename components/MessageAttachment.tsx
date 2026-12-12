@@ -79,7 +79,6 @@ export default function MessageAttachment({ message, isMine }: { message: Messag
         <video src={url} controls className="w-full max-h-64 object-cover" />
       ) : (
         // Signed private URLs are fetched directly by the browser.
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="Attachment" className="w-full max-h-64 object-cover" />
       )}
     </div>

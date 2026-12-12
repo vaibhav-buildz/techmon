@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import type { UserProfile } from "@/lib/types";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { CircleUserRound } from "lucide-react";
 import FollowListModal from "./FollowListModal";
 
 export default function MiniProfileCard({ userId }: { userId: string }) {
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [counts, setCounts] = useState({ posts: 0, followers: 0, following: 0 });
   const [loading, setLoading] = useState(true);
 
@@ -15,40 +16,24 @@ export default function MiniProfileCard({ userId }: { userId: string }) {
   const [followListModalOpen, setFollowListModalOpen] = useState(false);
   const [followListType, setFollowListType] = useState<"followers" | "following">("followers");
 
-  const fetchProfileAndCounts = useCallback(async () => {
-    if (!userId) return;
-    try {
-      // 1. Profile
-      const { data: profileData } = await supabase
-        .from("profiles")
-        .select("id, name, headline, avatar_url, username")
-        .eq("id", userId)
-        .single();
-      
-      setProfile(profileData);
-
-      // 2. Counts
-      const [followersRes, followingRes, postsRes] = await Promise.all([
-        supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", userId),
-        supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", userId),
-        supabase.from("posts").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("archived", false)
-      ]);
-
-      setCounts({
-        followers: followersRes.count || 0,
-        following: followingRes.count || 0,
-        posts: postsRes.count || 0,
-      });
-    } catch (err) {
-      console.error("Error fetching mini profile:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
-    fetchProfileAndCounts();
-  }, [fetchProfileAndCounts]);
+    const controller = new AbortController();
+    const count = { count: "exact" as const, head: true };
+    void Promise.all([
+      supabase.from("profiles").select("id, name, headline, avatar_url, username").eq("id", userId).abortSignal(controller.signal).single(),
+      supabase.from("follows").select("*", count).eq("following_id", userId).abortSignal(controller.signal),
+      supabase.from("follows").select("*", count).eq("follower_id", userId).abortSignal(controller.signal),
+      supabase.from("posts").select("*", count).eq("user_id", userId).eq("archived", false).abortSignal(controller.signal),
+    ]).then(([profileResult, followers, following, posts]) => {
+      if (controller.signal.aborted) return;
+      setProfile(profileResult.data);
+      setCounts({ followers: followers.count ?? 0, following: following.count ?? 0, posts: posts.count ?? 0 });
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [userId, refreshVersion]);
 
   if (loading) {
     return (
@@ -116,7 +101,7 @@ export default function MiniProfileCard({ userId }: { userId: string }) {
         profileId={userId}
         currentUserId={userId}
         isOwner={true}
-        onCountChange={fetchProfileAndCounts}
+        onCountChange={() => setRefreshVersion(version => version + 1)}
       />
     </>
   );

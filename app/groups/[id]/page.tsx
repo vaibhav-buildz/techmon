@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { supabase } from "@/lib/supabase";
 import { Group, GroupMember, GroupPost } from "@/lib/types";
 import {
   Users2,
   Lock,
   Globe,
-  UserCheck,
+
   UserPlus,
   LogOut,
   Trash2,
@@ -20,7 +21,7 @@ import {
   ArrowLeft,
   MessageSquare,
   Users,
-  Code,
+
   AlertTriangle,
 } from "lucide-react";
 
@@ -64,18 +65,43 @@ export default function GroupDetailPage() {
   const isMember = Boolean(group?.isMember);
   const isAdmin = group?.myRole === "admin" || group?.created_by === currentUserId;
 
-  useEffect(() => {
-    if (groupId) {
-      fetchGroupDetails();
-    }
-  }, [groupId]);
-
-  const fetchGroupDetails = async () => {
-    setLoading(true);
+  const fetchGroupPosts = useCallback(async (gId: string) => {
     try {
-      // 1. Fetch current user session
-      const { data: { session } } = await supabase.auth.getSession();
-      const userId = session?.user?.id || null;
+      const { data: postsData, error: postsErr } = await supabase
+        .from("group_posts")
+        .select("*")
+        .eq("group_id", gId)
+        .order("created_at", { ascending: false });
+
+      if (postsErr) throw postsErr;
+
+      if (!postsData || postsData.length === 0) {
+        setPosts([]);
+        return;
+      }
+
+      // Fetch profiles of post authors
+      const authorIds = [...new Set(postsData.map((p) => p.user_id))];
+      const { data: profilesData } = await supabase
+        .from("profiles")
+        .select("id, name, avatar_url, username")
+        .in("id", authorIds);
+
+      const authorMap = new Map(profilesData?.map((p) => [p.id, p]));
+
+      const formattedPosts: GroupPost[] = postsData.map((p) => ({
+        ...p,
+        profiles: authorMap.get(p.user_id),
+      }));
+
+      setPosts(formattedPosts);
+    } catch (err) {
+      console.error("Error fetching group posts:", err);
+    }
+  }, []);
+
+  const fetchGroupDetails = useCallback(async (userId: string | null) => {
+    try {
       setCurrentUserId(userId);
 
       // 2. Fetch group info
@@ -99,7 +125,7 @@ export default function GroupDetailPage() {
 
       // Fetch user profile data for members
       const memberUserIds = membersData?.map((m) => m.user_id) || [];
-      let profileMap = new Map();
+      const profileMap = new Map();
       
       if (memberUserIds.length > 0) {
         const { data: profilesData } = await supabase
@@ -137,42 +163,16 @@ export default function GroupDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [groupId, fetchGroupPosts]);
 
-  const fetchGroupPosts = async (gId: string) => {
-    try {
-      const { data: postsData, error: postsErr } = await supabase
-        .from("group_posts")
-        .select("*")
-        .eq("group_id", gId)
-        .order("created_at", { ascending: false });
-
-      if (postsErr) throw postsErr;
-
-      if (!postsData || postsData.length === 0) {
-        setPosts([]);
-        return;
-      }
-
-      // Fetch profiles of post authors
-      const authorIds = [...new Set(postsData.map((p) => p.user_id))];
-      const { data: profilesData } = await supabase
-        .from("profiles")
-        .select("id, name, avatar_url, username")
-        .in("id", authorIds);
-
-      const authorMap = new Map(profilesData?.map((p) => [p.id, p]));
-
-      const formattedPosts: GroupPost[] = postsData.map((p) => ({
-        ...p,
-        profiles: authorMap.get(p.user_id),
-      }));
-
-      setPosts(formattedPosts);
-    } catch (err) {
-      console.error("Error fetching group posts:", err);
-    }
-  };
+  useEffect(() => {
+    if (!groupId) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) void fetchGroupDetails(data.session?.user.id ?? null);
+    });
+    return () => { active = false; };
+  }, [groupId, fetchGroupDetails]);
 
   const handleJoinOrLeave = async () => {
     if (!currentUserId || !group) {
@@ -241,9 +241,9 @@ export default function GroupDetailPage() {
         setMembers((prev) => [newMember, ...prev]);
         fetchGroupPosts(group.id);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error toggling group membership:", err);
-      alert(err.message || "Failed to update membership");
+      alert(getErrorMessage(err) || "Failed to update membership");
     } finally {
       setJoining(false);
     }
@@ -262,9 +262,9 @@ export default function GroupDetailPage() {
 
       setMembers((prev) => prev.filter((m) => m.user_id !== memberUserId));
       setGroup((prev) => (prev ? { ...prev, memberCount: Math.max(0, (prev.memberCount || 1) - 1) } : null));
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error removing member:", err);
-      alert(err.message || "Failed to remove member");
+      alert(getErrorMessage(err) || "Failed to remove member");
     }
   };
 
@@ -278,9 +278,9 @@ export default function GroupDetailPage() {
       const { error } = await supabase.from("groups").delete().eq("id", groupId);
       if (error) throw error;
       router.push("/groups");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error deleting group:", err);
-      alert(err.message || "Failed to delete group.");
+      alert(getErrorMessage(err) || "Failed to delete group.");
       setDeletingGroup(false);
     }
   };
@@ -295,22 +295,13 @@ export default function GroupDetailPage() {
     try {
       const fileExt = file.name.split(".").pop();
       const fileName = `${currentUserId}_${Date.now()}.${fileExt}`;
-      const filePath = `group_posts/${fileName}`;
+      const filePath = `${currentUserId}/group_posts/${fileName}`;
 
       const { error: uploadErr } = await supabase.storage
         .from("groups")
         .upload(filePath, file);
 
-      if (uploadErr) {
-        // Fallback base64
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setPostMediaUrl(reader.result as string);
-          setUploadingPostMedia(false);
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
+      if (uploadErr) throw uploadErr;
 
       const { data: publicUrlData } = supabase.storage
         .from("groups")
@@ -321,6 +312,8 @@ export default function GroupDetailPage() {
       }
     } catch (err) {
       console.error("Error uploading post media:", err);
+      setPostMediaFile(null);
+      alert(getErrorMessage(err) || "Could not upload the group attachment.");
     } finally {
       setUploadingPostMedia(false);
     }
@@ -367,9 +360,9 @@ export default function GroupDetailPage() {
       setPostContent("");
       setPostMediaFile(null);
       setPostMediaUrl("");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error creating group post:", err);
-      alert(err.message || "Failed to publish post.");
+      alert(getErrorMessage(err) || "Failed to publish post.");
     } finally {
       setPosting(false);
     }
@@ -382,9 +375,9 @@ export default function GroupDetailPage() {
       const { error } = await supabase.from("group_posts").delete().eq("id", postId);
       if (error) throw error;
       setPosts((prev) => prev.filter((p) => p.id !== postId));
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error deleting group post:", err);
-      alert(err.message || "Failed to delete post");
+      alert(getErrorMessage(err) || "Failed to delete post");
     }
   };
 

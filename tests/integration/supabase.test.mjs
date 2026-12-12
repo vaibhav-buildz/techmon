@@ -18,6 +18,7 @@ function result(response) {
   return response.data;
 }
 
+const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlLgAAAAASUVORK5CYII=", "base64");
 let sender;
 let recipient;
 let outsider;
@@ -75,7 +76,7 @@ test("INT-03 message attachments are accessible through Storage only to the part
   }
 });
 
-test("INT-04 authorized Realtime subscription receives a committed message", { timeout: 20_000 }, async () => {
+test("INT-04 authorized Realtime subscription receives a committed message", { timeout: 25_000 }, async () => {
   const conversation = result(await sender.api.from("conversations").insert({ user1_id: sender.id, user2_id: outsider.id }).select().single());
   const channel = outsider.api.channel(`integration-${randomUUID()}`);
   let onMessage;
@@ -84,12 +85,20 @@ test("INT-04 authorized Realtime subscription receives a committed message", { t
     channel.on("postgres_changes", {
       event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversation.id}`,
     }, ({ new: row }) => onMessage(row));
-    await new Promise((resolve, reject) => {
-      channel.subscribe((status, error) => {
-        if (status === "SUBSCRIBED") resolve();
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(error ?? new Error(status));
-      }, 10_000);
-    });
+    const ready = Promise.withResolvers();
+    const readyTimer = setTimeout(() => ready.reject(new Error("Postgres Changes did not become ready")), 10_000);
+    channel.on("system", {}, ({ extension, status, message }) => {
+      if (extension !== "postgres_changes") return;
+      if (status === "ok") ready.resolve();
+      if (status === "error") ready.reject(new Error(message ?? "Postgres Changes failed"));
+    }).subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") ready.reject(error ?? new Error(status));
+    }, 10_000);
+    try {
+      await ready.promise;
+    } finally {
+      clearTimeout(readyTimer);
+    }
     result(await sender.api.from("messages").insert({ sender_id: sender.id, conversation_id: conversation.id, content: "Synthetic realtime payload" }));
     let timer;
     try {
@@ -108,12 +117,12 @@ test("INT-04 authorized Realtime subscription receives a committed message", { t
 test("INT-05 cleanup deletes expired media through Storage and preserves active stories", async (t) => {
   const { GET } = await import("../../app/api/cron/cleanup-stories/route.ts");
   const bucket = sender.api.storage.from("stories");
-  const expired = `${sender.id}/${randomUUID()}.txt`;
-  const active = `${sender.id}/${randomUUID()}.txt`;
+  const expired = `${sender.id}/${randomUUID()}.png`;
+  const active = `${sender.id}/${randomUUID()}.png`;
 
   try {
     for (const [path, ttl] of [[expired, -60000], [active, 86400000]]) {
-      result(await bucket.upload(path, "Synthetic story", { contentType: "text/plain" }));
+      result(await bucket.upload(path, image, { contentType: "image/png" }));
       result(await sender.api.from("stories").insert({
         user_id: sender.id,
         media_type: "image",
@@ -134,7 +143,7 @@ test("INT-05 cleanup deletes expired media through Storage and preserves active 
     assert.equal(first.status, 200);
     assert.equal((await first.json()).cleanedUpCount, 1);
     assert.ok((await bucket.download(expired)).error);
-    assert.equal(await (await result(await bucket.download(active))).text(), "Synthetic story");
+    assert.deepEqual(Buffer.from(await result(await bucket.download(active)).arrayBuffer()), image);
     const second = await GET(request);
     assert.equal(second.status, 200);
     assert.equal((await second.json()).cleanedUpCount, 0);
@@ -142,4 +151,94 @@ test("INT-05 cleanup deletes expired media through Storage and preserves active 
     await admin.storage.from("stories").remove([expired, active]);
     await admin.from("story_media_cleanup").delete().eq("object_name", expired);
   }
+});
+
+test("INT-06 account restrictions apply to an already authenticated session", async () => {
+  try {
+    result(await admin.from("profiles").update({ is_banned: true }).eq("id", outsider.id));
+    assert.equal(result(await outsider.api.rpc("account_can_access")), false);
+    assert.deepEqual(result(await outsider.api.from("profiles").select("id").eq("id", recipient.id)), []);
+    assert.ok((await outsider.api.from("posts").insert({ user_id: outsider.id, content: "Synthetic restricted write" })).error);
+    assert.ok((await outsider.api.storage.from("stories").upload(`${outsider.id}/${randomUUID()}.txt`, "Synthetic restricted upload")).error);
+  } finally {
+    result(await admin.from("profiles").update({ is_banned: false }).eq("id", outsider.id));
+  }
+  assert.equal(result(await outsider.api.rpc("account_can_access")), true);
+});
+
+test("INT-07 concurrent poll votes preserve both participants' choices", async () => {
+  const conversation = result(await recipient.api.from("conversations").insert({
+    user1_id: recipient.id, user2_id: outsider.id,
+  }).select().single());
+  const { id } = result(await recipient.api.from("messages").insert({
+    conversation_id: conversation.id,
+    sender_id: recipient.id,
+    media_type: "poll",
+    content: JSON.stringify({ question: "Choose one", options: ["One", "Two"], votes: {} }),
+  }).select().single());
+  const votes = await Promise.all([
+    recipient.api.rpc("vote_on_message", { target_message: id, option_index: 0 }),
+    outsider.api.rpc("vote_on_message", { target_message: id, option_index: 1 }),
+  ]);
+  votes.forEach(result);
+  const { content } = result(await recipient.api.from("messages").select("content").eq("id", id).single());
+  assert.deepEqual(JSON.parse(content).votes, { [recipient.id]: 0, [outsider.id]: 1 });
+  assert.ok((await sender.api.rpc("vote_on_message", { target_message: id, option_index: 0 })).error);
+});
+
+test("INT-08 notification updates preserve the event payload", async () => {
+  const notification = result(await admin.from("notifications").insert({
+    recipient_id: recipient.id, actor_id: sender.id, type: "message", message: "Synthetic notification",
+  }).select().single());
+  assert.ok((await recipient.api.from("notifications").update({ message: "Changed text" }).eq("id", notification.id)).error);
+  result(await recipient.api.from("notifications").update({ read: true }).eq("id", notification.id).select().single());
+  assert.deepEqual(result(await outsider.api.from("notifications").select("id").eq("id", notification.id)), []);
+});
+
+test("INT-09 public media enforces uploader folders and permitted types", async () => {
+  const path = `${sender.id}/${randomUUID()}.png`;
+  const bucket = (actor) => actor.api.storage.from("avatars");
+  try {
+    assert.ok((await bucket(outsider).upload(path, image, { contentType: "image/png" })).error);
+    assert.ok((await bucket(sender).upload(path, "invalid mime", { contentType: "text/plain" })).error);
+    result(await bucket(sender).upload(path, image, { contentType: "image/png" }));
+    await bucket(outsider).remove([path]);
+    assert.deepEqual(Buffer.from(await result(await bucket(sender).download(path)).arrayBuffer()), image);
+    result(await bucket(sender).remove([path]));
+    assert.ok((await bucket(sender).download(path)).error);
+  } finally {
+    await admin.storage.from("avatars").remove([path]);
+  }
+});
+
+test("INT-10 submitting and deduplicating applications sends one job notification", async () => {
+  const job = result(await sender.api.from("job_listings").insert({
+    posted_by: sender.id, title: "Synthetic role", company: "TechMon QA", description: "Test fixture",
+  }).select("id").single());
+  const values = { job_id: job.id, applicant_id: recipient.id, message: "Synthetic application" };
+  result(await recipient.api.from("job_applications").insert(values));
+  assert.ok((await recipient.api.from("job_applications").insert(values)).error);
+  assert.equal(result(await sender.api.from("notifications").select("actor_id,type")
+    .eq("job_id", job.id).single()).type, "job_application");
+  assert.deepEqual(result(await outsider.api.from("job_applications").select("id").eq("job_id", job.id)), []);
+});
+
+test("INT-11 feed interactions, follows and saved collections respect ownership", async () => {
+  const post = result(await sender.api.from("posts").insert({
+    user_id: sender.id, type: "code", code_lang: "typescript", content: "const fixture = true",
+  }).select("id").single());
+  result(await recipient.api.from("follows").insert({ follower_id: recipient.id, following_id: sender.id }));
+  result(await recipient.api.from("likes").insert({ user_id: recipient.id, post_id: post.id }));
+  assert.ok((await recipient.api.from("likes").insert({ user_id: recipient.id, post_id: post.id })).error);
+  const comment = result(await recipient.api.from("comments").insert({
+    user_id: recipient.id, post_id: post.id, content: "Synthetic comment",
+  }).select("id").single());
+  assert.equal(result(await sender.api.from("comments").select("id").eq("id", comment.id)).length, 1);
+  const collection = result(await recipient.api.from("collections").insert({
+    user_id: recipient.id, name: "Synthetic collection",
+  }).select("id").single());
+  result(await recipient.api.from("saved_posts").insert({
+    user_id: recipient.id, post_id: post.id, collection_id: collection.id,
+  }));
+  assert.deepEqual(result(await outsider.api.from("saved_posts").select("post_id").eq("post_id", post.id)), []);
 });

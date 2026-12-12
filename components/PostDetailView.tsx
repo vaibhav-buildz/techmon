@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { X, MoreHorizontal, Trash2, Edit2, Send, AlertCircle, Share2, Repeat2, Bookmark, Archive, ArchiveRestore } from "lucide-react";
+import { X, MoreHorizontal, Trash2, Edit2, Send, AlertCircle, Repeat2, Bookmark, Archive, ArchiveRestore } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import EditPostModal from "./EditPostModal";
 import SharePostModal from "./SharePostModal";
@@ -40,7 +41,6 @@ const getRelativeTime = (dateString: string) => {
 
 export default function PostDetailView({ post, handleLike, currentUserId, onClose, isModal = false }: Props) {
   const [showMenu, setShowMenu] = useState(false);
-  const [showShareMenu, setShowShareMenu] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -56,20 +56,17 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchComments = async () => {
-    if (!post) return;
-    setCommentsLoading(true);
-    try {
-      const { data: commentsData, error: commentsError } = await supabase
+  const postId = post.id;
+  const fetchComments = useCallback(async () => {
+    const { data: commentsData, error: commentsError } = await supabase
         .from("comments")
         .select("*")
-        .eq("post_id", post.id)
+        .eq("post_id", postId)
         .order("created_at", { ascending: true });
 
       if (commentsError) throw commentsError;
       if (!commentsData || commentsData.length === 0) {
-        setComments([]);
-        return;
+        return [];
       }
 
       const commentIds = commentsData.map(c => c.id);
@@ -120,20 +117,22 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
         c.replies = replyMap.get(c.id) || [];
       });
 
-      setComments(topLevelComments);
-    } catch (err) {
-      console.error("Error fetching comments:", err);
-    } finally {
-      setCommentsLoading(false);
-    }
-  };
+      return topLevelComments;
+  }, [currentUserId, postId]);
 
+  const [commentVersion, setCommentVersion] = useState(0);
   useEffect(() => {
-    if (post?.id) {
-      fetchComments();
-      setIsReposted(post.isRepostedByMe || false);
-    }
-  }, [post?.id, post?.isRepostedByMe]);
+    if (!postId) return;
+    let active = true;
+    void fetchComments().then(rows => {
+      if (active) setComments(rows);
+    }).catch((error: unknown) => {
+      if (active) console.error("Error fetching comments:", error);
+    }).finally(() => {
+      if (active) setCommentsLoading(false);
+    });
+    return () => { active = false; };
+  }, [commentVersion, fetchComments, postId]);
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,12 +162,12 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
       }
 
       setCommentInput("");
-      await fetchComments();
+      setCommentVersion(version => version + 1);
       window.dispatchEvent(new Event('postUpdated'));
 
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error submitting comment:", err);
-      setError(err.message || "Failed to post comment.");
+      setError(getErrorMessage(err) || "Failed to post comment.");
       setTimeout(() => setError(null), 3000);
     } finally {
       setIsSubmittingComment(false);
@@ -188,7 +187,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
           .from("comment_likes")
           .insert({ comment_id: commentId, user_id: currentUserId });
       }
-      await fetchComments();
+      setCommentVersion(version => version + 1);
     } catch (err) {
       console.error("Error toggling comment like:", err);
     }
@@ -226,7 +225,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
           });
       }
 
-      await fetchComments();
+      setCommentVersion(version => version + 1);
       window.dispatchEvent(new Event('postUpdated'));
     } catch (err) {
       console.error("Error submitting reply:", err);
@@ -244,7 +243,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
       
       if (error) throw error;
       
-      await fetchComments();
+      setCommentVersion(version => version + 1);
       window.dispatchEvent(new Event('postUpdated'));
     } catch (err) {
       console.error("Error deleting comment:", err);
@@ -275,23 +274,12 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
       window.dispatchEvent(new Event('postDeleted'));
       setShowDeleteConfirm(false);
       if (onClose) onClose();
-    } catch (err: any) {
-      console.error("Error deleting post:", err.message);
-      setError(err.message || "Failed to delete post.");
+    } catch (err) {
+      console.error("Error deleting post:", getErrorMessage(err));
+      setError(getErrorMessage(err) || "Failed to delete post.");
       setTimeout(() => setError(null), 3000);
     } finally {
       setIsDeleting(false);
-    }
-  };
-
-  const handleCopyLink = async () => {
-    setShowShareMenu(false);
-    const url = `${window.location.origin}/post/${post.id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      alert("Link copied!");
-    } catch (err) {
-      console.error("Failed to copy link:", err);
     }
   };
 
@@ -331,16 +319,12 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
         alert("Reposted!");
         window.dispatchEvent(new Event('postCreated')); // Trigger refresh in parent
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error toggling repost:", err);
       alert("Failed to repost.");
     }
   };
 
-  const handleRepost = async () => {
-    // Legacy handleRepost kept for safety, but we use toggle now
-    handleRepostToggle();
-  };
 
   const handleMenuSaveToggle = async () => {
     setShowMenu(false);
@@ -392,7 +376,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
       alert(newArchivedState ? "Post archived" : "Post restored");
       window.dispatchEvent(new Event('postUpdated'));
       if (onClose && newArchivedState) onClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error toggling archive:", err);
       alert("Failed to update post.");
     }

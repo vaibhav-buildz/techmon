@@ -1,4 +1,4 @@
-﻿# Security audit
+# Security audit
 
 The review used source inspection, read-only hosted catalog checks, dependency audit and defensive regressions with synthetic records in embedded PostgreSQL. Production probes were confined to ordinary public HTTPS requests. Private account contents were outside the verification scope.
 
@@ -18,3 +18,7 @@ The review used source inspection, read-only hosted catalog checks, dependency a
 The hosted project uses public and server-side keys for different purposes. Build and test configuration uses only synthetic values. Provider credentials, environment values and user records were excluded from artifacts.
 
 The cleanup migration limits RPC permissions where the routine already exists. A replacement needs to use the Storage API for object deletion and define retry behavior. [Supabase Storage deletion documentation](https://supabase.com/docs/guides/storage/management/delete-objects)
+
+## Phase 2
+
+Phase 2 ran authenticated tests against real local services for profile/archive RLS, private Storage, account restrictions and private conversation delivery. Database write controls now scope receipts and unsend, serialize concurrent poll votes and restrict notification actors. Job notification creation is transactional. Hosted policy equivalence, OAuth provider completion, cross-device revocation and remaining abuse cases stay open.

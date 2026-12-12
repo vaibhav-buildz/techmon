@@ -1,5 +1,7 @@
 "use client";
 
+import type { PostRow } from "@/lib/types";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import PostGrid from "@/components/PostGrid";
@@ -35,7 +37,7 @@ export default function FeedPage() {
       const userIds = new Set(postsData.map(p => p.user_id));
 
       const sharedPostIds = postsData.filter(p => p.type === "repost" && p.shared_post_id).map(p => p.shared_post_id);
-      let sharedPostsData: any[] = [];
+      let sharedPostsData: PostRow[] = [];
       if (sharedPostIds.length > 0) {
         const { data: spData } = await supabase.from('posts').select('*').in('id', sharedPostIds);
         if (spData) {
@@ -55,7 +57,7 @@ export default function FeedPage() {
       const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
 
       // 3. Fetch likes
-      let likesData: any[] = [];
+      let likesData: { post_id: string; user_id: string }[] = [];
       if (postIds.length > 0) {
         const { data: fetchLikesData, error: likesError } = await supabase
           .from("likes")
@@ -70,7 +72,7 @@ export default function FeedPage() {
       }
 
       // 4. Fetch comments count
-      let commentsData: any[] = [];
+      let commentsData: { post_id: string }[] = [];
       if (postIds.length > 0) {
         const { data: fetchCommentsData, error: commentsError } = await supabase
           .from("comments")
@@ -85,7 +87,7 @@ export default function FeedPage() {
       }
 
       // 5. Fetch if reposted by me
-      let myRepostsData: any[] = [];
+      let myRepostsData: { shared_post_id: string }[] = [];
       if (postIds.length > 0 && viewerId) {
         const targetPostIds = postsData.map(p => p.type === "repost" && p.shared_post_id ? p.shared_post_id : p.id);
         const { data: fetchRepostsData, error: repostsError } = await supabase
@@ -103,7 +105,7 @@ export default function FeedPage() {
       }
 
       // 6. Fetch saved posts
-      let savedPostsData: any[] = [];
+      let savedPostsData: { post_id: string; collection_id: string }[] = [];
       if (postIds.length > 0 && viewerId) {
         const { data: fetchSavedData, error: savedError } = await supabase
           .from("saved_posts")
@@ -167,8 +169,8 @@ export default function FeedPage() {
       });
 
       setPosts(mergedPosts as Post[]);
-    } catch (err: any) {
-      console.error("Posts fetch failed:", err.message);
+    } catch (err) {
+      console.error("Posts fetch failed:", getErrorMessage(err));
     } finally {
       setLoading(false);
     }

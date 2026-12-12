@@ -18,7 +18,7 @@ before(async () => {
     create function auth.role() returns name language sql stable as 'select current_user';
     create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
     create schema storage;
-    create table storage.buckets (id text primary key, name text, public boolean);
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     create table storage.objects (bucket_id text, name text, owner_id text);
     alter table storage.objects enable row level security;
     grant usage on schema auth, storage to authenticated, anon, service_role;

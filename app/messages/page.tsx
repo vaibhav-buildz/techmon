@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import type { User } from "@supabase/supabase-js";
+import { useEffect, useEffectEvent, useState, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Conversation, Message } from "@/lib/types";
@@ -55,7 +56,7 @@ function getMessageSnippet(msg: Message): string {
     try {
       const p = JSON.parse(msg.content);
       return `📊 Poll: ${p.question || "Poll"}`;
-    } catch (e) {
+    } catch {
       return "📊 Poll";
     }
   }
@@ -63,7 +64,7 @@ function getMessageSnippet(msg: Message): string {
     try {
       const c = JSON.parse(msg.content);
       return `👤 Contact: ${c.name || "User"}`;
-    } catch (e) {
+    } catch {
       return "👤 Contact";
     }
   }
@@ -79,7 +80,7 @@ export default function MessagesPage() {
   const searchParams = useSearchParams();
   const activeConversationId = searchParams.get("conversation");
 
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [conversations, setConversations] = useState<ConversationWithDetails[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +106,7 @@ export default function MessagesPage() {
   const [recordingTime, setRecordingTime] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const recordingIntervalRef = useRef<any>(null);
+  const recordingIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Poll Creator Modal States
   const [isPollModalOpen, setIsPollModalOpen] = useState(false);
@@ -119,23 +120,8 @@ export default function MessagesPage() {
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   // Mobile Touch Gesture Refs
-  const longPressTimerRef = useRef<any>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef<{ time: number; msgId: string } | null>(null);
-
-  // Load hidden message IDs from localStorage on user fetch
-  useEffect(() => {
-    if (currentUser && typeof window !== "undefined") {
-      const stored = localStorage.getItem(`techmon_hidden_messages_${currentUser.id}`);
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          setHiddenMsgIds(new Set(parsed));
-        } catch (e) {
-          console.error("Error reading hidden messages", e);
-        }
-      }
-    }
-  }, [currentUser]);
 
   // Fetch initial data
   useEffect(() => {
@@ -154,10 +140,11 @@ export default function MessagesPage() {
         if (stored) {
           try {
             storedHiddenSet = new Set(JSON.parse(stored));
-            setHiddenMsgIds(storedHiddenSet);
-          } catch (e) {}
+          } catch {}
         }
       }
+
+      setHiddenMsgIds(storedHiddenSet);
 
       // Fetch conversations
       const { data: convos, error: convosError } = await supabase
@@ -230,6 +217,10 @@ export default function MessagesPage() {
         .eq("conversation_id", activeConversationId)
         .order("created_at", { ascending: true });
 
+      if (error) {
+        console.error("Could not load conversation messages:", error);
+        return;
+      }
       if (data) {
         setMessages(data);
       }
@@ -271,6 +262,70 @@ export default function MessagesPage() {
   }, [currentUser, activeConversationId]);
 
   // Realtime subscription
+  const getOrFetchNextVisibleMessage = async (
+    convoId: string,
+    ignoreMsgId: string,
+    currentHiddenSet: Set<string>,
+    currentMessages: Message[]
+  ): Promise<Message | undefined> => {
+    const localVisible = currentMessages
+      .filter(m => m.conversation_id === convoId && m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id))
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+    if (localVisible.length > 0) {
+      return localVisible[localVisible.length - 1];
+    }
+
+    const { data: recentMsgs } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("conversation_id", convoId)
+      .eq("deleted", false)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (!recentMsgs) return undefined;
+    return recentMsgs.find(m => m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id));
+  };
+
+  // Actions Handlers
+
+  const handleRealtimeUpdate = useEffectEvent(async (updatedMsg: Message) => {
+    if (updatedMsg.conversation_id === activeConversationId) {
+      setMessages(prev => prev.map(m => m.id === updatedMsg.id ? updatedMsg : m));
+    }
+
+    if (updatedMsg.deleted) {
+      const nextLast = await getOrFetchNextVisibleMessage(
+        updatedMsg.conversation_id,
+        updatedMsg.id,
+        hiddenMsgIds,
+        messages
+      );
+      setConversations(prev => {
+        const updated = prev.map(c => {
+          if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
+            return { ...c, lastMessage: nextLast };
+          }
+          return c;
+        });
+        updated.sort((a, b) => {
+          const dateA = a.lastMessage ? new Date(a.lastMessage.created_at).getTime() : new Date(a.created_at).getTime();
+          const dateB = b.lastMessage ? new Date(b.lastMessage.created_at).getTime() : new Date(b.created_at).getTime();
+          return dateB - dateA;
+        });
+        return updated;
+      });
+    } else {
+      setConversations(prev => prev.map(c => {
+        if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
+          return { ...c, lastMessage: updatedMsg };
+        }
+        return c;
+      }));
+    }
+  });
+
   useEffect(() => {
     if (!currentUser) return;
 
@@ -302,7 +357,7 @@ export default function MessagesPage() {
           }
 
           setConversations(prev => {
-            let updated = prev.map(c => {
+            const updated = prev.map(c => {
               if (c.id === newMsg.conversation_id) {
                 const isUnread = newMsg.sender_id !== currentUser.id && newMsg.conversation_id !== activeConversationId;
                 return {
@@ -323,40 +378,7 @@ export default function MessagesPage() {
             return updated;
           });
         } else if (payload.eventType === 'UPDATE') {
-          const updatedMsg = payload.new as Message;
-          if (updatedMsg.conversation_id === activeConversationId) {
-            setMessages(prev => prev.map(m => m.id === updatedMsg.id ? updatedMsg : m));
-          }
-
-          if (updatedMsg.deleted) {
-            const nextLast = await getOrFetchNextVisibleMessage(
-              updatedMsg.conversation_id,
-              updatedMsg.id,
-              hiddenMsgIds,
-              messages
-            );
-            setConversations(prev => {
-              const updated = prev.map(c => {
-                if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
-                  return { ...c, lastMessage: nextLast };
-                }
-                return c;
-              });
-              updated.sort((a, b) => {
-                const dateA = a.lastMessage ? new Date(a.lastMessage.created_at).getTime() : new Date(a.created_at).getTime();
-                const dateB = b.lastMessage ? new Date(b.lastMessage.created_at).getTime() : new Date(b.created_at).getTime();
-                return dateB - dateA;
-              });
-              return updated;
-            });
-          } else {
-            setConversations(prev => prev.map(c => {
-              if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
-                return { ...c, lastMessage: updatedMsg };
-              }
-              return c;
-            }));
-          }
+          await handleRealtimeUpdate(payload.new as Message);
         }
       })
       .subscribe();
@@ -443,13 +465,13 @@ export default function MessagesPage() {
   };
 
   // Primary Send Message Handler
-  const handleSendMessage = async (e?: React.FormEvent, customPayload?: { content: string; media_type: any; media_url?: string }) => {
+  const handleSendMessage = async (e?: React.FormEvent, customPayload?: { content: string; media_type: NonNullable<Message["media_type"]>; media_url?: string }) => {
     if (e) e.preventDefault();
     if (!currentUser || !activeConversationId || isSending) return;
 
-    let content = customPayload ? customPayload.content : newMessage.trim();
-    let currentMediaType = customPayload ? customPayload.media_type : mediaType;
-    let currentMediaFile = customPayload ? null : mediaFile;
+    const content = customPayload ? customPayload.content : newMessage.trim();
+    const currentMediaType = customPayload ? customPayload.media_type : mediaType;
+    const currentMediaFile = customPayload ? null : mediaFile;
     const replyToId = replyingTo ? replyingTo.id : undefined;
 
     if (!content && !currentMediaFile && !currentMediaType) return;
@@ -458,7 +480,7 @@ export default function MessagesPage() {
     setNewMessage("");
 
     const tempId = `temp-${Date.now()}`;
-    let tempMediaUrl = mediaPreview;
+    const tempMediaUrl = mediaPreview;
 
     // Build Optimistic Message
     const optimisticMsg: Message = {
@@ -485,7 +507,7 @@ export default function MessagesPage() {
     setReplyingTo(null);
     
     setConversations(prev => {
-      let updated = prev.map(c => {
+      const updated = prev.map(c => {
         if (c.id === activeConversationId) {
           return { ...c, lastMessage: optimisticMsg };
         }
@@ -555,33 +577,7 @@ export default function MessagesPage() {
   };
 
   // Helper to recompute the most recent visible message for conversation preview
-  const getOrFetchNextVisibleMessage = async (
-    convoId: string,
-    ignoreMsgId: string,
-    currentHiddenSet: Set<string>,
-    currentMessages: Message[]
-  ): Promise<Message | undefined> => {
-    const localVisible = currentMessages
-      .filter(m => m.conversation_id === convoId && m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id))
-      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
-    if (localVisible.length > 0) {
-      return localVisible[localVisible.length - 1];
-    }
-
-    const { data: recentMsgs } = await supabase
-      .from("messages")
-      .select("*")
-      .eq("conversation_id", convoId)
-      .eq("deleted", false)
-      .order("created_at", { ascending: false })
-      .limit(20);
-
-    if (!recentMsgs) return undefined;
-    return recentMsgs.find(m => m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id));
-  };
-
-  // Actions Handlers
   const handleDeleteForMe = async (msg: Message) => {
     if (!currentUser) return;
     const newHiddenSet = new Set(hiddenMsgIds);
@@ -626,7 +622,14 @@ export default function MessagesPage() {
 
     setContextMenuMsg(null);
 
-    // Optimistic update for active chat messages
+    const { error } = await supabase.from("messages")
+      .update({ deleted: true }).eq("id", msg.id).select("id").single();
+    if (error) {
+      alert("Could not unsend the message.");
+      return;
+    }
+
+    // Update the active chat after the database has accepted the change.
     const updatedMessages = messages.map(m => m.id === msg.id ? { ...m, deleted: true } : m);
     setMessages(updatedMessages);
 
@@ -658,15 +661,6 @@ export default function MessagesPage() {
       }
     }
 
-    // DB update
-    const { error } = await supabase
-      .from("messages")
-      .update({ deleted: true })
-      .eq("id", msg.id);
-
-    if (error) {
-      console.error("Error unsending message:", error);
-    }
   };
 
   const handleCopyMessage = (msg: Message) => {
@@ -691,11 +685,10 @@ export default function MessagesPage() {
     }
   };
 
-  const handleTouchEnd = (msg: Message) => {
+  const handleTouchEnd = (msg: Message, now: number) => {
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);
     }
-    const now = Date.now();
     if (lastTapRef.current && lastTapRef.current.msgId === msg.id && (now - lastTapRef.current.time) < 300) {
       // Double tap detected -> Reply!
       setReplyingTo(msg);
@@ -762,18 +755,14 @@ export default function MessagesPage() {
   const handleVotePoll = async (msg: Message, optionIdx: number) => {
     if (!currentUser || msg.deleted) return;
     try {
-      let pollData = JSON.parse(msg.content);
-      if (!pollData.votes) pollData.votes = {};
-
-      pollData.votes[currentUser.id] = optionIdx;
-      const updatedContent = JSON.stringify(pollData);
-
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, content: updatedContent } : m));
-
-      await supabase
-        .from("messages")
-        .update({ content: updatedContent })
-        .eq("id", msg.id);
+      const { data: updatedContent, error } = await supabase.rpc("vote_on_message", {
+        target_message: msg.id,
+        option_index: optionIdx,
+      });
+      if (error) throw error;
+      if (typeof updatedContent === "string") {
+        setMessages(previous => previous.map(message => message.id === msg.id ? { ...message, content: updatedContent } : message));
+      }
     } catch (err) {
       console.error("Error voting on poll:", err);
     }
@@ -811,7 +800,7 @@ export default function MessagesPage() {
           {conversations.length === 0 ? (
             <div className="p-8 text-center text-body flex flex-col items-center">
               <MessageCircle className="w-12 h-12 mb-3 text-gray-300" />
-              <p>No messages yet. Start a conversation from someone's profile.</p>
+              <p>No messages yet. Start a conversation from someone&apos;s profile.</p>
             </div>
           ) : (
             <ul className="divide-y divide-border">
@@ -875,7 +864,7 @@ export default function MessagesPage() {
               <MessageCircle className="w-10 h-10 text-gray-400" />
             </div>
             <h2 className="text-xl font-heading font-semibold text-heading mb-2">Your Messages</h2>
-            <p className="text-body max-w-sm">Select a conversation from the sidebar or start a new one from a user's profile.</p>
+            <p className="text-body max-w-sm">Select a conversation from the sidebar or start a new one from a user&apos;s profile.</p>
           </div>
         ) : activeConversation ? (
           <>
@@ -906,7 +895,7 @@ export default function MessagesPage() {
                 </div>
               ) : (
                 messages.filter(m => !hiddenMsgIds.has(m.id)).map((msg, i) => {
-                  const isMine = msg.sender_id === currentUser.id;
+                  const isMine = msg.sender_id === currentUser?.id;
                   const showTimestamp = i === 0 || new Date(msg.created_at).getTime() - new Date(messages[i - 1].created_at).getTime() > 5 * 60 * 1000;
                   const isHighlighted = highlightedMsgId === msg.id;
 
@@ -938,7 +927,7 @@ export default function MessagesPage() {
                           }}
                           onTouchStart={(e) => handleTouchStart(msg, e)}
                           onTouchMove={handleTouchMove}
-                          onTouchEnd={() => handleTouchEnd(msg)}
+                          onTouchEnd={(event) => handleTouchEnd(msg, event.timeStamp)}
                           className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-3 text-[15px] leading-relaxed shadow-sm transition-all select-none cursor-pointer ${
                             isHighlighted ? 'ring-2 ring-[#DC2626] scale-[1.01]' : ''
                           } ${
@@ -995,7 +984,7 @@ export default function MessagesPage() {
                                   const pollData = JSON.parse(msg.content);
                                   const votesObj = pollData.votes || {};
                                   const totalVotes = Object.keys(votesObj).length;
-                                  const myVote = votesObj[currentUser?.id];
+                                  const myVote = currentUser ? votesObj[currentUser.id] : undefined;
 
                                   return (
                                     <div className={`p-3 rounded-xl border flex flex-col gap-3 min-w-[260px] max-w-full ${
@@ -1058,7 +1047,7 @@ export default function MessagesPage() {
                                       </div>
                                     </div>
                                   );
-                                } catch (e) {
+                                } catch {
                                   return <p>{msg.content}</p>;
                                 }
                               })()}
@@ -1463,8 +1452,7 @@ export default function MessagesPage() {
 
             {/* Unsend / Delete for Everyone (If sender & < 1 hour) */}
             {contextMenuMsg.msg.sender_id === currentUser?.id &&
-              !contextMenuMsg.msg.deleted &&
-              (Date.now() - new Date(contextMenuMsg.msg.created_at).getTime()) < 3600000 && (
+              !contextMenuMsg.msg.deleted && (
                 <button
                   onClick={() => handleUnsend(contextMenuMsg.msg)}
                   className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-3 transition-colors border-t border-border mt-1 pt-2"

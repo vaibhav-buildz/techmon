@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { StickyNote, Image as ImageIcon, X, Upload, Check } from "lucide-react";
 import { processHashtags } from "@/lib/hashtagHelpers";
@@ -21,14 +22,13 @@ const BACKGROUNDS = [
   { id: "yellow-red", class: "bg-gradient-to-br from-yellow-300 to-red-400" },
 ];
 
-export default function CreatePostModal({ isOpen, onClose, userId, initialType = "note" }: Props) {
+export default function CreatePostModal(props: Props) {
+  return props.isOpen ? <CreatePostModalContent key={props.initialType} {...props} /> : null;
+}
+
+function CreatePostModalContent({ isOpen, onClose, userId, initialType = "note" }: Props) {
   const [postType, setPostType] = useState<"note" | "media">(initialType);
 
-  useEffect(() => {
-    if (isOpen) {
-      setPostType(initialType);
-    }
-  }, [isOpen, initialType]);
   const [content, setContent] = useState("");
   const [background, setBackground] = useState(BACKGROUNDS[0]);
   const [file, setFile] = useState<File | null>(null);
@@ -118,8 +118,8 @@ export default function CreatePostModal({ isOpen, onClose, userId, initialType =
         setSuccess(false);
         onClose();
       }, 1500);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -164,7 +164,7 @@ export default function CreatePostModal({ isOpen, onClose, userId, initialType =
                     key={tab.id}
                     type="button"
                     onClick={() => {
-                      setPostType(tab.id as any);
+                      if (tab.id === "media" || tab.id === "note") setPostType(tab.id);
                       if (tab.id !== "media") {
                         setFile(null);
                         if (filePreview) URL.revokeObjectURL(filePreview);

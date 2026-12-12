@@ -1,9 +1,11 @@
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
 export interface SavedAccount {
   user_id: string;
   email: string;
   name: string;
+  username?: string;
   avatar_url?: string;
   access_token: string;
   refresh_token: string;
@@ -31,7 +33,7 @@ export function saveAccounts(accounts: SavedAccount[]): void {
   }
 }
 
-export function addAccount(session: any, profile?: { name?: string; avatar_url?: string } | null): void {
+export function addAccount(session: Session, profile?: { name?: string; avatar_url?: string; username?: string } | null): void {
   if (!session?.user) return;
   
   const user = session.user;
@@ -45,6 +47,7 @@ export function addAccount(session: any, profile?: { name?: string; avatar_url?:
     user_id: user.id,
     email: user.email || "",
     name,
+    username: profile?.username ?? (existingIdx >= 0 ? accounts[existingIdx].username : undefined),
     avatar_url,
     access_token: session.access_token,
     refresh_token: session.refresh_token,

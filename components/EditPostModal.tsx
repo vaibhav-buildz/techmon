@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { X, Check } from "lucide-react";
 import { Post } from "@/lib/types";
@@ -21,26 +22,17 @@ const BACKGROUNDS = [
   { id: "yellow-red", class: "bg-gradient-to-br from-yellow-300 to-red-400" },
 ];
 
-export default function EditPostModal({ isOpen, onClose, post }: Props) {
-  const [content, setContent] = useState("");
-  const [background, setBackground] = useState(BACKGROUNDS[0]);
+export default function EditPostModal(props: Props) {
+  return props.isOpen && props.post ? <EditPostModalContent key={props.post.id} {...props} /> : null;
+}
+
+function EditPostModalContent({ isOpen, onClose, post }: Props) {
+  const [content, setContent] = useState(post?.content ?? "");
+  const [background, setBackground] = useState(() => BACKGROUNDS.find(bg => bg.class === post?.background) ?? BACKGROUNDS[0]);
   
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-
-  // Initialize state when modal opens
-  useEffect(() => {
-    if (isOpen && post) {
-      setContent(post.content || "");
-      if (post.type === "note") {
-        const bgMatch = BACKGROUNDS.find(bg => bg.class === post.background) || BACKGROUNDS[0];
-        setBackground(bgMatch);
-      }
-      setSuccess(false);
-      setError(null);
-    }
-  }, [isOpen, post]);
 
   if (!isOpen || !post) return null;
   
@@ -56,7 +48,7 @@ export default function EditPostModal({ isOpen, onClose, post }: Props) {
     setSuccess(false);
 
     try {
-      const updateData: any = {
+      const updateData: Partial<Post> = {
         content: content,
       };
 
@@ -82,8 +74,8 @@ export default function EditPostModal({ isOpen, onClose, post }: Props) {
         setSuccess(false);
         onClose();
       }, 1000);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

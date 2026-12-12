@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Post } from "@/lib/types";
-import Link from "next/link";
+
 import PostDetailModal from "@/components/PostDetailModal";
 import EditPostModal from "@/components/EditPostModal";
 import HashtagText from "@/components/HashtagText";
@@ -33,10 +34,11 @@ export default function PostGrid({ posts: initialPosts, loading, currentUserId }
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync props to state so parent can fetch and provide data, but we can optimistically update
-  useEffect(() => {
+  const [previousPosts, setPreviousPosts] = useState(initialPosts);
+  if (previousPosts !== initialPosts) {
+    setPreviousPosts(initialPosts);
     setPosts(initialPosts);
-  }, [initialPosts]);
+  }
 
   const handleDeleteGridPost = async () => {
     const post = showDeleteConfirmFor;
@@ -63,8 +65,8 @@ export default function PostGrid({ posts: initialPosts, loading, currentUserId }
       setPosts((current) => current.filter(p => p.id !== post.id));
       window.dispatchEvent(new Event('postDeleted'));
       setShowDeleteConfirmFor(null);
-    } catch (err: any) {
-      console.error("Error deleting post:", err.message);
+    } catch (err) {
+      console.error("Error deleting post:", getErrorMessage(err));
       setError("Failed to delete post. Please try again.");
       setTimeout(() => setError(null), 3000);
     } finally {
@@ -92,7 +94,7 @@ export default function PostGrid({ posts: initialPosts, loading, currentUserId }
       alert(newArchivedState ? "Post archived" : "Post unarchived");
       window.dispatchEvent(new Event('postUpdated'));
       setActiveMenuPostId(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error toggling archive:", err);
       alert("Failed to update post.");
     }
@@ -222,7 +224,7 @@ export default function PostGrid({ posts: initialPosts, loading, currentUserId }
       
       alert("Reposted successfully!");
       window.dispatchEvent(new Event('postCreated'));
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error reposting:", err);
       alert("Failed to repost.");
     }

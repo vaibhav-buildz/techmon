@@ -1,4 +1,4 @@
-﻿# Final test report
+# Final test report
 
 Audit date: 12 December 2026, IST. Candidate branch: `testing/production-readiness`. Production baseline: `f364650`.
 
@@ -22,3 +22,19 @@ The matrix tracks 38 feature groups. 14 feature groups had an executed check tha
 The final case count is **82 executed, 77 passed, 5 failed and 0 skipped**. This total counts SQL fixture case IDs and browser-project instances. The five failures came from the supplied production alias. The lint command result is tracked separately from case totals. A recent 30-minute Vercel runtime error/fatal query returned no grouped records for the production deployment. Its retention window does not establish overall runtime health.
 
 The tracker contains 18 issue groups, including 10 candidate fixes verified in their stated local scope and 8 open groups. Group status describes the evidence listed in the tracker. Candidate changes do not alter the existing production release. See [performance evidence](PERFORMANCE_REPORT.md), [release gates](RELEASE_READINESS_REPORT.md) and [the verification matrix](FEATURE_TEST_MATRIX.md).
+
+## Phase 2 final local run
+
+| Check | Unique scenarios | Executions | Result |
+| --- | ---: | ---: | --- |
+| Node cron/API checks | 6 | 6 | Passed |
+| Embedded PostgreSQL case IDs | 19 | 19 | Passed |
+| Actual local Supabase service scenarios | 11 | 11 | Passed |
+| Public Playwright workflows | 8 | 48 | Passed in Chromium, Firefox and WebKit at two viewport sizes |
+| Authenticated Playwright workflows | 4 | 24 | Passed in the same six configurations |
+| Canonical production HTTPS smoke | 5 | 5 | Passed |
+| Total | 53 | 113 | 113 passed, 0 failed, 0 skipped |
+
+These totals use the final successful local runs and exclude earlier failing attempts. The authenticated Windows browser run logged a libuv shutdown assertion after reporting all cases passed. The command exited successfully. GitHub Actions provides a Linux check.
+
+ESLint reported 0 errors and 54 individually documented image warnings. TypeScript, the build and npm audit passed. The application database restore reproduced 26 tables, all 12 migration-history entries and the story-cleanup and poll routines. Production still serves the earlier commit `f364650`. The PR remains in draft. Complete hosted Preview isolation, live OAuth, hosted database rollout and full feature coverage remain open.

@@ -1,4 +1,4 @@
-﻿# Feature test matrix
+# Feature test matrix
 
 Status applies to the stated expected result and environment. A tested feature has at least one executed behavior check. Static inspection, a build, and a successful HTTP HEAD do not verify authenticated workflows. The suite exercises targeted positive, permission and failure cases. Data sizes, loading and empty states, duplicate and concurrent operations, and retry behavior still require coverage for most stateful features.
 
@@ -60,3 +60,7 @@ Each Playwright case is configured for Chromium, Firefox and WebKit at 1440×900
 | UI-08 | Recovery requests use the reset route and show generic confirmation. |
 
 See [execution counts](FINAL_TEST_REPORT.md) for the browser results and other cases.
+
+## Phase 2
+
+The Phase 1 entries above are a historical snapshot. Phase 2 adds isolated service checks for profile/archive access, private groups, Storage, Realtime, story cleanup, restrictions, polls, notifications, job applications, and social interactions. Real-browser cases cover sign-in and reload, banned-account sign-out, email confirmation, and password recovery. These cases add depth to FT-02, FT-05, FT-06, FT-08, FT-09, FT-11, FT-13, FT-15, FT-16, FT-18–20, FT-23–27, FT-29–31, FT-33 and FT-37. The full group workflows, provider completion and many remaining cases in the matrix still require complete browser coverage.

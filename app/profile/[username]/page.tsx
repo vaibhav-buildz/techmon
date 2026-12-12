@@ -1,12 +1,13 @@
 "use client";
 
+import type { PostRow } from "@/lib/types";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { Post, Project } from "@/lib/types";
-import PostDetailModal from "@/components/PostDetailModal";
-import EditPostModal from "@/components/EditPostModal";
+
 import PostGrid from "@/components/PostGrid";
 import SwitchAccountModal from "@/components/SwitchAccountModal";
 import FollowListModal from "@/components/FollowListModal";
@@ -16,7 +17,7 @@ import SuggestedUsers from "@/components/SuggestedUsers";
 import ReportModal from "@/components/ReportModal";
 import ProjectModal from "@/components/ProjectModal";
 import ProjectDetailModal from "@/components/ProjectDetailModal";
-import { Type, Code, Heart, StickyNote, MoreHorizontal, Trash2, Edit2, AlertCircle, Menu, Settings, Users, LogOut, X, MessageCircle, Archive, Activity, Grid, Repeat2, Shield, FolderCode, Plus, ExternalLink, GitBranch, FileText, Building2 } from "lucide-react";
+import { Edit2, AlertCircle, Menu, Settings, Users, LogOut, X, MessageCircle, Grid, Repeat2, Shield, FolderCode, Plus, ExternalLink, GitBranch, FileText, Building2 } from "lucide-react";
 
 type Profile = {
   id: string;
@@ -101,7 +102,7 @@ export default function ProfilePage() {
       } else {
         setFollowingCount(following ?? 0);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[ProfilePage] Error fetching follow counts:", err);
     }
   }, []);
@@ -168,7 +169,7 @@ export default function ProfilePage() {
     }
   }, []);
 
-  const fetchProfileAndUser = useCallback(async () => {
+  const fetchProfileAndUser = useCallback(async (viewerId: string | null) => {
     try {
       if (!routeUsername) return;
 
@@ -206,28 +207,29 @@ export default function ProfilePage() {
       } else {
         setProfile(null);
       }
-
-      // Fetch current authenticated user
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        setCurrentUserId(user.id);
+      setCurrentUserId(viewerId);
+      setIsAdmin(false);
+      setIsOwner(false);
+      setIsFollowing(false);
+      if (viewerId) {
+        setCurrentUserId(viewerId);
         const { data: myProf } = await supabase
           .from("profiles")
           .select("is_admin")
-          .eq("id", user.id)
+          .eq("id", viewerId)
           .maybeSingle();
         if (myProf?.is_admin) {
           setIsAdmin(true);
         }
 
-        if (profileData && user.id === profileData.id) {
+        if (profileData && viewerId === profileData.id) {
           setIsOwner(true);
         } else if (profileData) {
           // Check follow status
           const { data: followData } = await supabase
             .from("follows")
             .select("*")
-            .match({ follower_id: user.id, following_id: profileData.id })
+            .match({ follower_id: viewerId, following_id: profileData.id })
             .maybeSingle();
             
           if (followData) {
@@ -240,8 +242,8 @@ export default function ProfilePage() {
         // Fetch follower/following counts
         await fetchFollowCounts(profileData.id);
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -273,7 +275,7 @@ export default function ProfilePage() {
       const userIds = new Set(postsData.map(p => p.user_id));
 
       const sharedPostIds = postsData.filter(p => p.type === "repost" && p.shared_post_id).map(p => p.shared_post_id);
-      let sharedPostsData: any[] = [];
+      let sharedPostsData: PostRow[] = [];
       if (sharedPostIds.length > 0) {
         const { data: spData } = await supabase.from('posts').select('*').in('id', sharedPostIds);
         if (spData) {
@@ -290,7 +292,7 @@ export default function ProfilePage() {
 
       const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
 
-      let likesData: any[] = [];
+      let likesData: { post_id: string; user_id: string }[] = [];
       if (postIds.length > 0) {
         const { data: fetchLikesData, error: likesError } = await supabase
           .from("likes")
@@ -302,7 +304,7 @@ export default function ProfilePage() {
         }
       }
 
-      let commentsData: any[] = [];
+      let commentsData: { post_id: string }[] = [];
       if (postIds.length > 0) {
         const { data: fetchCommentsData, error: commentsError } = await supabase
           .from("comments")
@@ -314,7 +316,7 @@ export default function ProfilePage() {
         }
       }
 
-      let myRepostsData: any[] = [];
+      let myRepostsData: { shared_post_id: string }[] = [];
       if (postIds.length > 0 && currentViewerId) {
         const targetPostIds = postsData.map(p => p.type === "repost" && p.shared_post_id ? p.shared_post_id : p.id);
         const { data: fetchRepostsData, error: repostsError } = await supabase
@@ -329,7 +331,7 @@ export default function ProfilePage() {
         }
       }
 
-      let savedPostsData: any[] = [];
+      let savedPostsData: { post_id: string; collection_id: string }[] = [];
       if (postIds.length > 0 && currentViewerId) {
         const { data: fetchSavedData, error: savedError } = await supabase
           .from("saved_posts")
@@ -392,8 +394,8 @@ export default function ProfilePage() {
       });
 
       return mergedPosts as Post[];
-    } catch (err: any) {
-      console.error("[ProfilePage] Posts fetch failed:", err.message);
+    } catch (err) {
+      console.error("[ProfilePage] Posts fetch failed:", getErrorMessage(err));
       return [];
     }
   }, []);
@@ -408,16 +410,29 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!routeUsername) return;
-    fetchProfileAndUser();
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) void fetchProfileAndUser(data.user?.id ?? null);
+    });
+    return () => { active = false; };
   }, [routeUsername, fetchProfileAndUser]);
 
   useEffect(() => {
-    if (profile && !loading) {
-      loadProfilePosts(profile.id, currentUserId, profile);
-      fetchProfileStories(profile.id, currentUserId);
-      fetchProjects(profile.id);
-    }
-  }, [profile, currentUserId, loading, loadProfilePosts, fetchProfileStories, fetchProjects]);
+    if (!profile || loading) return;
+    let active = true;
+    void fetchPostsData(profile.id, currentUserId, profile).then(posts => {
+      if (!active) return;
+      setPosts(posts);
+      setPostsCount(posts.filter(post => post.type !== "repost").length);
+      setPostsLoading(false);
+    });
+    void supabase.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      void fetchProfileStories(profile.id, data.user?.id ?? null);
+      void fetchProjects(profile.id);
+    });
+    return () => { active = false; };
+  }, [profile, currentUserId, loading, fetchPostsData, fetchProfileStories, fetchProjects]);
 
   // Listen for custom events from Modals
   useEffect(() => {
@@ -475,7 +490,7 @@ export default function ProfilePage() {
         setIsFollowing(true);
         setFollowersCount((prev) => prev + 1);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[ProfilePage] Follow toggle error:", err);
       setFollowError("Failed to update follow status.");
       setTimeout(() => setFollowError(null), 3000);
@@ -488,7 +503,7 @@ export default function ProfilePage() {
     try {
       await supabase.auth.signOut();
       router.push("/login");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Sign out error:", err);
     }
   };
@@ -523,7 +538,7 @@ export default function ProfilePage() {
       if (newConvo) {
         router.push(`/messages?conversation=${newConvo.id}`);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[ProfilePage] Message error:", err);
       setError("Failed to open messages.");
       setTimeout(() => setError(null), 3000);
@@ -1050,7 +1065,7 @@ export default function ProfilePage() {
                   <div className="col-span-full text-center py-16 bg-surface border border-border space-y-2">
                     <FolderCode className="w-10 h-10 text-gray-300 mx-auto" />
                     <h3 className="font-heading font-bold text-lg text-heading">No projects yet</h3>
-                    <p className="text-xs font-mono text-muted">This developer hasn't added any projects to their showcase.</p>
+                    <p className="text-xs font-mono text-muted">This developer hasn&apos;t added any projects to their showcase.</p>
                   </div>
                 )}
               </div>

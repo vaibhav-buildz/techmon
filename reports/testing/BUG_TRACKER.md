@@ -1,4 +1,4 @@
-﻿# Bug tracker
+# Bug tracker
 
 Priority ranges from P0 (critical) to P3 (low). Candidate fixes are verified in the listed local environment. The production deployment was unchanged.
 
@@ -22,3 +22,16 @@ Priority ranges from P0 (critical) to P3 (low). Candidate fixes are verified in 
 | BUG-16 | P3 | README claims a license file and links to an outdated path for the baseline SQL. | Documentation mismatch recorded. | BLOCKED |
 | BUG-17 | P2 | Active login route provided HSTS but lacked several common application security headers. | Candidate adds clickjacking, MIME sniffing and referrer headers. Local HTTP regression checks passed. | PASS |
 | BUG-18 | P2 | Email signup always sent users to onboarding even when verification was pending. | Signup without a session now shows the confirmation step and requests the app callback. Tested against a synthetic response. | PASS |
+
+## Phase 2
+
+| Issue | Phase 2 status |
+| --- | --- |
+| BUG-09 | Canonical domain and source references verified. Old alias and live provider dashboards remain open. |
+| BUG-10 | Candidate uses leased cleanup jobs and the actual Storage API. Hosted cron credentials and schedule verification remain open. |
+| BUG-11 | Candidate migrations and the application restore were rehearsed locally. Hosted parity and isolated Vercel preview remain open. |
+| BUG-12 | Candidate denies Data API and Storage access to restricted sessions, and signs users out in the app. Cross-device Auth token revocation remains open. |
+| BUG-13 | Candidate scopes message updates, serializes votes and protects notification payloads. Broader anti-abuse and full browser messaging remain open. |
+| BUG-14 | Zero ESLint errors. Image warnings remain visible with per-location justifications. |
+| BUG-15 | Candidate has folder ownership, MIME and size limits, plus Storage tests. Legacy public group media, signature inspection and general orphan recovery remain open. |
+| BUG-16 | README points to the checked-in migrations and makes no license claim. |

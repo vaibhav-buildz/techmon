@@ -128,16 +128,19 @@ export default function StoryViewer({
     // If at very beginning, do nothing
   }, [storyIndex, groupIndex, groups]);
 
+  const currentStoryId = currentStory?.id;
+  const currentMediaType = currentStory?.media_type;
+
   // Record view on story change
   useEffect(() => {
-    if (currentStory) {
-      recordView(currentStory.id);
+    if (currentStoryId) {
+      recordView(currentStoryId);
     }
-  }, [currentStory?.id, recordView]);
+  }, [currentStoryId, recordView]);
 
   // Timer for image stories
   useEffect(() => {
-    if (!currentStory || currentStory.media_type === "video" || paused) return;
+    if (!currentStoryId || currentMediaType === "video" || paused) return;
 
     const duration = STORY_DURATION;
     startTimeRef.current = performance.now() - elapsedRef.current;
@@ -159,7 +162,7 @@ export default function StoryViewer({
         elapsedRef.current = performance.now() - startTimeRef.current;
       }
     };
-  }, [currentStory?.id, currentStory?.media_type, paused, goNext]);
+  }, [currentStoryId, currentMediaType, paused, goNext]);
 
   // Video progress tracking
   const handleVideoTimeUpdate = useCallback(() => {

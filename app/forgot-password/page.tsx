@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
@@ -27,8 +28,8 @@ export default function ForgotPasswordPage() {
       if (error) throw error;
 
       setMessage("If an account exists with this email, a password reset link has been sent.");
-    } catch (err: any) {
-      setError(err.message || "Failed to send reset link. Please try again.");
+    } catch (err) {
+      setError(getErrorMessage(err) || "Failed to send reset link. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -46,7 +47,7 @@ export default function ForgotPasswordPage() {
             <div>
               <h2 className="text-xl font-heading font-semibold text-heading">Forgot Password</h2>
               <p className="text-sm text-body mt-1">
-                Enter your email address and we'll send you a link to reset your password.
+                Enter your email address and we&apos;ll send you a link to reset your password.
               </p>
             </div>
           </div>

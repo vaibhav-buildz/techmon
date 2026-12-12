@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Group } from "@/lib/types";
@@ -25,16 +26,8 @@ export default function GroupsPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchUserAndGroups();
-  }, []);
-
-  const fetchUserAndGroups = async () => {
-    setLoading(true);
+  const fetchUserAndGroups = useCallback(async (userId: string | null) => {
     try {
-      // 1. Get current session user
-      const { data: { session } } = await supabase.auth.getSession();
-      const userId = session?.user?.id || null;
       setCurrentUserId(userId);
 
       // 2. Fetch all groups
@@ -69,7 +62,7 @@ export default function GroupsPage() {
       }
 
       const countMap = new Map<string, number>();
-      countsRes.data?.forEach((c: any) => {
+      countsRes.data?.forEach((c: { group_id: string; member_count: number }) => {
         countMap.set(c.group_id, Number(c.member_count) || 0);
       });
 
@@ -103,7 +96,15 @@ export default function GroupsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) void fetchUserAndGroups(data.session?.user.id ?? null);
+    });
+    return () => { active = false; };
+  }, [fetchUserAndGroups]);
 
   const handleJoinGroup = async (e: React.MouseEvent, group: Group) => {
     e.preventDefault();
@@ -152,9 +153,9 @@ export default function GroupsPage() {
           )
         );
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error toggling group membership:", err);
-      alert(err.message || "Failed to update membership");
+      alert(getErrorMessage(err) || "Failed to update membership");
     } finally {
       setJoiningGroupId(null);
     }
@@ -334,7 +335,7 @@ export default function GroupsPage() {
                     <h2 className="font-serif text-xl font-bold text-heading group-hover:text-accent transition-colors line-clamp-1">
                       {group.name}
                     </h2>
-                    
+
                     <p className="text-xs text-muted mt-1.5 line-clamp-2 leading-relaxed">
                       {group.description || "No description provided."}
                     </p>

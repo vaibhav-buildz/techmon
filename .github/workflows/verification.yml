@@ -75,5 +75,11 @@ jobs:
             esac
           done < <(supabase status -o env)
           npm run test:integration
+          export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:41421
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$TECHMON_TEST_ANON_KEY"
+          export TECHMON_AUTH_E2E=1
+          npm run build
+          npx playwright install --with-deps chromium firefox webkit
+          npm run test:e2e
       - run: supabase stop
         if: always()
