@@ -13,6 +13,7 @@ export default function SignupPage() {
   const [gitHubLoading, setGitHubLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
 
   // Reset loading states on mount, pageshow (BFCache restore), window focus, or visibilitychange
   useEffect(() => {
@@ -90,15 +91,22 @@ export default function SignupPage() {
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setConfirmationRequired(false);
     setLoading(true);
     setError(null);
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       });
       if (error) throw error;
-      router.push("/onboarding");
+      if (data.session) {
+        router.push("/onboarding");
+      } else {
+        setPassword("");
+        setConfirmationRequired(true);
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -174,11 +182,13 @@ export default function SignupPage() {
 
             <form onSubmit={handleEmailSignUp} className="space-y-5">
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
+                <label htmlFor="signup-email" className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
                   Email
                 </label>
                 <input
+                  id="signup-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -187,11 +197,13 @@ export default function SignupPage() {
                 />
               </div>
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
+                <label htmlFor="signup-password" className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
                   Password
                 </label>
                 <input
+                  id="signup-password"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -200,8 +212,14 @@ export default function SignupPage() {
                 />
               </div>
 
+              {confirmationRequired && (
+                <p role="status" className="text-sm text-heading border border-border p-3">
+                  Check your inbox for a confirmation link before signing in.
+                </p>
+              )}
+
               {error && (
-                <div className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
+                <div role="alert" className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
                   {error}
                 </div>
               )}

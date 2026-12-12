@@ -189,11 +189,13 @@ export default function LoginPage() {
 
             <form onSubmit={handleEmailSignIn} className="space-y-5">
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
+                <label htmlFor="login-email" className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
                   Email
                 </label>
                 <input
+                  id="login-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -203,7 +205,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block font-mono text-xs uppercase tracking-wider text-heading">
+                  <label htmlFor="login-password" className="block font-mono text-xs uppercase tracking-wider text-heading">
                     Password
                   </label>
                   <Link href="/forgot-password" className="font-mono text-xs text-accent hover:underline">
@@ -211,7 +213,9 @@ export default function LoginPage() {
                   </Link>
                 </div>
                 <input
+                  id="login-password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -221,7 +225,7 @@ export default function LoginPage() {
               </div>
 
               {error && (
-                <div className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
+                <div role="alert" className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
                   {error}
                 </div>
               )}
