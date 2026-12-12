@@ -43,3 +43,5 @@ The visible Vercel Supabase URL and anonymous-key entries are shared across Prod
 - A hosted PostgreSQL database alone cannot validate TechMon's Supabase Auth, Storage or Realtime contracts. Keep authenticated Vercel Preview tests blocked until they resolve to a dedicated backend.
 
 The [provider verification procedure](../../docs/deployment.md#live-provider-verification) separates local callback checks from real Google and GitHub consent.
+
+The local recovery rehearsal passed a password login and a byte-for-byte Storage download against separate service processes attached to the restored database. Hosted credentials, managed backup recovery, and Realtime from the restored instance remain unverified.

@@ -80,17 +80,17 @@ The original matrix is a historical snapshot. This ledger combines the previousl
 | FT-03, FT-04 | Provider initiation is intercepted. A real local magic-link verifies app callback routing separately. | Google and GitHub consent and denial with test identities. |
 | FT-07, FT-08 | Real local Auth provisions a profile. A stale browser cache plus an actually revoked refresh token returns to sign-in. | Manual onboarding, duplicate usernames, simultaneous account switching, and natural JWT expiry. |
 | FT-09, FT-10 | Two account sessions verify saving and viewing profile text. Browser text portfolio create, view, edit and delete passes. | Avatar, resume, project media and cross-account project writes. |
-| FT-11, FT-12, FT-13 | Local API fixtures include text posts. Storage integration checks uploader ownership and MIME restrictions. | Browser post creation/edit/deletion, media rendering, upload boundaries and snippet copy. |
+| FT-11, FT-12, FT-13 | The owner creates, edits and deletes a note through the browser. Another account sees the changes. Storage integration checks uploader ownership and MIME restrictions. | Media rendering, upload boundaries and snippet copy. |
 | FT-14, FT-28 | Source inspection identified single-window feed queries. | Stable application pagination, filters, browser search, hashtags, empty results and concurrent inserts. |
-| FT-15, FT-16 | Local API verifies likes and comments on visible posts. | Browser toggles, duplicate requests and threaded reply lifecycle. |
-| FT-17, FT-18 | Local API verifies saved collection isolation. | Repost, quote and share workflows, and browser collection management. |
+| FT-15, FT-16 | The visitor reacts and comments on a note through the browser. The owner sees the persisted comment. | Unlike persistence, duplicate requests and threaded reply lifecycle. |
+| FT-17, FT-18 | The browser saves and removes a bookmark, and the local API verifies saved collection isolation. | Repost, quote and share workflows, and custom collection management. |
 | FT-19 | Two accounts verify follow persistence across reload and unfollow. | Duplicate concurrent attempts and notification delivery. |
 | FT-20, FT-21, FT-22 | Local API and Storage verify expiration cleanup for eligible stories and preserve active media. | Browser story view analytics, camera, touch, highlight creation and cross-expiry access. |
-| FT-23 | Local API verifies owner/outsider archive access. | Browser archive and restore, including linked media. |
+| FT-23 | The browser verifies that archiving hides a note from another account, and unarchiving restores access. | Archive and restore with linked media. |
 | FT-24, FT-25 | Two browsers verify text delivery and stored read state. Local Storage checks participant access and outsider rejection for attachments. | Browser attachment lifecycle and reconnect. |
-| FT-26, FT-27 | Actual API verifies concurrent poll writes and protected notification payloads. | Browser replies, vote, unsend, hide and notification reception; outsider Realtime rejection. |
+| FT-26, FT-27 | Actual API verifies concurrent poll writes, protected notification payloads, and omission of private message inserts from a third account's Realtime stream. | Browser replies, vote, unsend, hide and notification reception. |
 | FT-29, FT-30 | Actual API verifies application deduplication and one recipient notification. | Browser job publishing, filtering, editing, external links and applicant review. |
-| FT-31 | Embedded SQL and actual API verify private group and role boundaries. Browser verifies leaving a group. | Browser creation, joining, private discovery, moderator removal, and cover lifecycle. |
+| FT-31 | Embedded SQL and actual API verify role boundaries and count privacy. Browser verifies public and private creation, discovery and direct-link denial, public joining, and leaving. | Browser moderator removal, invitations if implemented, and cover lifecycle. |
 | FT-32, FT-33 | Actual API verifies enforced ban and browser rejects restricted sign-in. | Reporting queue and admin actions across roles. |
 | FT-34 | Authenticated browser refresh rejection checked. | Settings, account switching and sign-in history isolation. |
 | FT-35, FT-36 | The audited UI has no corresponding feature. | None identified. |

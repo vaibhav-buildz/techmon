@@ -23,7 +23,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:41425
       NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-build-key
     steps:
       - uses: actions/checkout@v6

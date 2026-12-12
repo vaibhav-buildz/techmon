@@ -426,7 +426,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
               <button
                 onClick={() => setShowMenu(!showMenu)}
                 className="p-2 text-gray-400 hover:text-heading transition-colors rounded-full hover:bg-gray-100"
-                aria-label="More options"
+                aria-label="Post options"
               >
                 <MoreHorizontal className="w-5 h-5" />
               </button>
@@ -638,6 +638,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => handleLike(post.id, post.isLikedByMe)}
+                aria-label={post.isLikedByMe ? "Unlike post" : "Like post"}
                 className={`flex items-center text-sm font-medium transition-colors focus:outline-none ${
                   post.isLikedByMe
                     ? "text-accent"
@@ -736,6 +737,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
           />
           <button
               type="submit"
+              aria-label="Send comment"
               disabled={!commentInput.trim() || isSubmittingComment}
               className="shrink-0 p-2.5 bg-accent text-white rounded-xl hover:bg-accent/90 disabled:opacity-50 transition-colors"
           >

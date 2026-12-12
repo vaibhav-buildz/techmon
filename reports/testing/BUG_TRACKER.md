@@ -2,6 +2,8 @@
 
 Phase 3 added real browser regressions for local Auth callback and recovery, profile editing, follow state, and the text portfolio lifecycle. The hosted OAuth and schema issues in BUG-09 and BUG-11 remain open.
 
+The local load fixture exposed a group count timeout with 100 visible groups. The candidate now resolves visible group IDs before aggregating membership. The [performance report](PERFORMANCE_REPORT.md#phase-3-local-api-and-browser-measurements) records the before-and-after outcome, and INT-14 verifies the group privacy boundaries through PostgREST.
+
 Priority ranges from P0 (critical) to P3 (low). Candidate fixes are verified in the listed local environment. The production deployment was unchanged.
 
 | ID | Priority | Finding and root cause | Fix or release gap | Status |

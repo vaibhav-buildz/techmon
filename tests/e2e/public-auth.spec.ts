@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+const simulatedApi = "http://127.0.0.1:41425";
+
 test.beforeEach(async ({ page }) => {
   await page.route("https://**/*", (route) => route.abort("blockedbyclient"));
-  await page.route("http://127.0.0.1:54321/**", (route) => route.abort("connectionfailed"));
+  await page.route(`${simulatedApi}/**`, (route) => route.abort("connectionfailed"));
 });
 
 test("login, signup and recovery navigation work", async ({ page }) => {
@@ -71,7 +73,7 @@ for (const [provider, button] of [["google", "Google"], ["github", "GitHub"]]) {
     await page.getByRole("button", { name: `Sign in with ${button}` }).click();
 
     const url = new URL((await authorization).url());
-    expect(url.origin).toBe("http://127.0.0.1:54321");
+    expect(url.origin).toBe(simulatedApi);
     expect(url.searchParams.get("provider")).toBe(provider);
     expect(url.searchParams.get("redirect_to")).toBe(new URL("/auth/callback", baseURL).toString());
   });

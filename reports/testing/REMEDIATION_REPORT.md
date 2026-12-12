@@ -18,17 +18,19 @@ Phase 2 restored disposable Supabase, added real Auth and data-service CI, switc
 
 Phase 3 converted the six first-party SVG logos to Next.js Image with explicit dimensions. The 48 remaining warnings cover dynamic user images, browser-generated previews, or signed private media. Keep each warning visible until its source and loading policy are reviewed.
 
+The mobile Create control now displays the same Post, Note and Story choices as the desktop control. The note workflow verifies mobile and desktop creation, reactions, comments, bookmarks, editing, archiving, restoration and deletion.
+
 | Location | Reason |
 | --- | --- |
 | `app/admin/page.tsx:429` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/admin/page.tsx:510` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/admin/page.tsx:519` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
-| `app/groups/[id]/page.tsx:439` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
-| `app/groups/[id]/page.tsx:624` | Preview uses a browser-generated object URL and stays local. |
-| `app/groups/[id]/page.tsx:699` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `app/groups/[id]/page.tsx:744` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
-| `app/groups/[id]/page.tsx:773` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `app/groups/page.tsx:305` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
+| `app/groups/[id]/page.tsx:445` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
+| `app/groups/[id]/page.tsx:630` | Preview uses a browser-generated object URL and stays local. |
+| `app/groups/[id]/page.tsx:705` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `app/groups/[id]/page.tsx:750` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
+| `app/groups/[id]/page.tsx:779` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `app/groups/page.tsx:308` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/messages/page.tsx:816` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/messages/page.tsx:879` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/messages/page.tsx:1114` | Preview uses a browser-generated object URL and stays local. |
@@ -66,5 +68,5 @@ Phase 3 converted the six first-party SVG logos to Next.js Image with explicit d
 | `components/StoryViewer.tsx:329` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `components/SuggestedUsers.tsx:126` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `components/SwitchAccountModal.tsx:88` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `components/TopNavbar.tsx:117` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `components/TopNavbar.tsx:281` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `components/TopNavbar.tsx:118` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `components/TopNavbar.tsx:262` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |

@@ -60,3 +60,16 @@ The disposable database applied migration `20261212164021` and the resulting B-t
 - Eleven unique authenticated workflows passed in six Chromium, Firefox and WebKit configurations, for 66 executions. Five added scenarios cover local Auth callback, invalid recovery, refresh rejection after revocation, cross-account profile and follow state, and portfolio lifecycle. The existing recovery test also verifies old credentials fail and the replacement password succeeds.
 - Production build, TypeScript, six Node tests and all 19 embedded SQL cases passed. ESLint returned zero errors and 48 documented dynamic-image warnings after switching six first-party logos to Image.
 - The offline restore recovered all 14 migration records, a synthetic Auth account and verified password hash, its post, Storage metadata and matching object bytes. See [catalog and recovery](DATABASE_AUDIT.md#phase-3-catalog-and-recovery) for method and scope.
+
+### Phase 3 candidate verification
+
+| Check | Unique scenarios or case IDs | Executions | Result |
+| --- | ---: | ---: | --- |
+| Public Playwright | 8 | 48 | Passed on three browsers and two viewport sizes against an unused, intercepted synthetic API origin. |
+| Authenticated Playwright | 13 | 78 | Passed across the same configurations, including note lifecycle and public/private group workflows. |
+| Actual local Supabase integrations | 14 | 14 | Passed, including mixed public/private group counts and private Realtime subscription isolation with a control message. |
+| Node tests | 6 | 6 | Passed. |
+| Embedded PostgreSQL | 19 | 19 | Passed across three SQL groups. |
+| Canonical production public smoke | 5 | 5 | Passed. |
+
+The latest figures replace their earlier Phase 3 equivalents. Production build and TypeScript passed. npm audit reported zero findings. Lint reported zero errors and 48 warnings, with each warning mapped to a current source location. All 15 migration checksum entries matched. Real Auth sign-in and a Storage HTTP download passed against the separate restored database through migration 14. Migration 15 passed on the source test stack. Production still serves `f364650`.

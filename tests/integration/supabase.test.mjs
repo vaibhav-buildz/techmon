@@ -18,6 +18,35 @@ function result(response) {
   return response.data;
 }
 
+function subscribeToMessageInserts(api, onInsert, filter) {
+  const ready = Promise.withResolvers();
+  const channel = api.channel(`integration-${randomUUID()}`)
+    .on("postgres_changes", {
+      event: "INSERT", schema: "public", table: "messages", ...(filter && { filter }),
+    }, ({ new: row }) => onInsert(row))
+    .on("system", {}, ({ extension, status, message }) => {
+      if (extension !== "postgres_changes") return;
+      if (status === "ok") ready.resolve();
+      if (status === "error") ready.reject(new Error(message ?? "Postgres Changes failed"));
+    })
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") ready.reject(error ?? new Error(status));
+    }, 10_000);
+  return { channel, ready: ready.promise };
+}
+
+async function realtimeResult(promise, message) {
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), 10_000);
+    });
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlLgAAAAASUVORK5CYII=", "base64");
 let sender;
 let recipient;
@@ -59,6 +88,35 @@ test("INT-02 newly created groups have an owner membership and private visibilit
   assert.equal(result(await outsider.api.from("groups").select("id").eq("id", group.id)).length, 0);
 });
 
+test("INT-14 a populated group directory returns counts without revealing private groups", async () => {
+  const owner = sender.id;
+  const publicGroups = result(await sender.api.from("groups").insert(
+    Array.from({ length: 100 }, (_, index) => ({
+      created_by: owner, name: `Synthetic directory group ${index}`, is_private: false,
+    })),
+  ).select("id"));
+  const privateGroups = result(await sender.api.from("groups").insert(
+    Array.from({ length: 100 }, (_, index) => ({
+      created_by: owner, name: `Synthetic private directory group ${index}`, is_private: true,
+    })),
+  ).select("id"));
+  const [privateGroup] = privateGroups;
+  result(await admin.from("group_members").insert({
+    group_id: privateGroup.id, user_id: recipient.id, role: "member",
+  }));
+
+  const groupIds = [...publicGroups, ...privateGroups].map(({ id }) => id);
+  const otherCounts = result(await outsider.api.rpc("get_group_member_counts", { group_ids: groupIds }));
+  assert.equal(otherCounts.length, publicGroups.length);
+  assert.deepEqual(
+    new Set(otherCounts.filter(({ member_count }) => member_count === 1).map(({ group_id }) => group_id)),
+    new Set(publicGroups.map(({ id }) => id)),
+  );
+  const memberCounts = result(await recipient.api.rpc("get_group_member_counts", { group_ids: groupIds }));
+  assert.equal(memberCounts.length, publicGroups.length + 1);
+  assert.equal(memberCounts.find(({ group_id }) => group_id === privateGroup.id)?.member_count, 2);
+});
+
 test("INT-03 message attachments are accessible through Storage only to the participants", async () => {
   const path = `${sender.id}/${randomUUID()}.txt`;
   const bucket = (actor) => actor.api.storage.from("messages");
@@ -76,41 +134,35 @@ test("INT-03 message attachments are accessible through Storage only to the part
   }
 });
 
-test("INT-04 authorized Realtime subscription receives a committed message", { timeout: 25_000 }, async () => {
+test("INT-04 Realtime delivers private messages only to their participants", { timeout: 30_000 }, async () => {
   const conversation = result(await sender.api.from("conversations").insert({ user1_id: sender.id, user2_id: outsider.id }).select().single());
-  const channel = outsider.api.channel(`integration-${randomUUID()}`);
-  let onMessage;
-  const received = new Promise((resolve) => { onMessage = resolve; });
+  const control = result(await sender.api.from("conversations").insert({ user1_id: recipient.id, user2_id: sender.id }).select().single());
+  const participantReceived = Promise.withResolvers();
+  const controlReceived = Promise.withResolvers();
+  const observerRows = [];
+  const participant = subscribeToMessageInserts(outsider.api, participantReceived.resolve, `conversation_id=eq.${conversation.id}`);
+  const observer = subscribeToMessageInserts(recipient.api, (row) => {
+    observerRows.push(row.conversation_id);
+    if (row.conversation_id === control.id) controlReceived.resolve();
+  });
   try {
-    channel.on("postgres_changes", {
-      event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversation.id}`,
-    }, ({ new: row }) => onMessage(row));
-    const ready = Promise.withResolvers();
-    const readyTimer = setTimeout(() => ready.reject(new Error("Postgres Changes did not become ready")), 10_000);
-    channel.on("system", {}, ({ extension, status, message }) => {
-      if (extension !== "postgres_changes") return;
-      if (status === "ok") ready.resolve();
-      if (status === "error") ready.reject(new Error(message ?? "Postgres Changes failed"));
-    }).subscribe((status, error) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") ready.reject(error ?? new Error(status));
-    }, 10_000);
-    try {
-      await ready.promise;
-    } finally {
-      clearTimeout(readyTimer);
-    }
-    result(await sender.api.from("messages").insert({ sender_id: sender.id, conversation_id: conversation.id, content: "Synthetic realtime payload" }));
-    let timer;
-    try {
-      const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Message event was not delivered")), 6000);
-      });
-      assert.equal((await Promise.race([received, timeout])).content, "Synthetic realtime payload");
-    } finally {
-      clearTimeout(timer);
-    }
+    await realtimeResult(Promise.all([participant.ready, observer.ready]), "Postgres Changes did not become ready");
+    const payload = "Synthetic private Realtime payload";
+    const sent = result(await sender.api.from("messages").insert({
+      sender_id: sender.id, conversation_id: conversation.id, content: payload,
+    }).select("id").single());
+    assert.deepEqual(result(await recipient.api.from("messages").select("id").eq("id", sent.id)), []);
+    // The later control event proves the observer subscribed and processed this part of the stream.
+    result(await sender.api.from("messages").insert({ sender_id: sender.id, conversation_id: control.id, content: "Synthetic observer control" }));
+    const received = await realtimeResult(participantReceived.promise, "Private message was not delivered to its participant");
+    await realtimeResult(controlReceived.promise, "The observer's control message was not delivered");
+    assert.equal(received.content, payload);
+    assert.ok(!observerRows.includes(conversation.id), "Private insert was delivered to a non-participant");
   } finally {
-    await outsider.api.removeChannel(channel);
+    await Promise.all([
+      outsider.api.removeChannel(participant.channel),
+      recipient.api.removeChannel(observer.channel),
+    ]);
   }
 });
 

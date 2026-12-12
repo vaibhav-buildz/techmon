@@ -28,3 +28,23 @@ The disposable local database ran `EXPLAIN (ANALYZE, BUFFERS)` under the actual 
 | First 1,000 messages in chronological order | 4.968 ms, 176 shared buffers, 10,000 rows scanned and sorted | 0.823 ms, 26 shared buffers, 1,000 rows scanned in order |
 
 The fixture and experimental index rolled back. The candidate migration adds the same index on `(conversation_id, created_at)` and retains the existing index. These are single-run SQL execution times. The application still needs cursor pagination for long conversations and retains its per-conversation sidebar queries. Hosted measurements and index build duration are open. Estimate the production index build and coordinate its lock window before applying the migration to a hosted database.
+
+## Phase 3 local API and browser measurements
+
+The disposable fixture contained 2,000 posts, 200 groups split evenly between public and private, and 1,000 messages in one conversation. Measurements used an authenticated viewer and the loopback PostgREST endpoint. Each row summarizes ten sequential requests after one warm-up. Request duration includes decoding the response.
+
+| Query | Rows | Median | p90 |
+| --- | ---: | ---: | ---: |
+| Feed default response window | 1,000 | 8.6 ms | 9.1 ms |
+| Feed first 25 | 25 | 2.6 ms | 2.7 ms |
+| Feed next 25 by timestamp cursor | 25 | 2.7 ms | 3.1 ms |
+| Groups visible to the viewer | 100 | 5.6 ms | 6.5 ms |
+| Member counts for the visible groups | 100 | 6.3 ms | 6.6 ms |
+| Messaging sidebar, latest 20 | 20 | 2.9 ms | 3.2 ms |
+| Message history, first 1,000 | 1,000 | 7.2 ms | 7.5 ms |
+
+The first run hit PostgreSQL timeout `57014` on the group count request. The follow-up migration resolves visible IDs before aggregating under row-level security. An authorization regression sends a mixed batch of 200 public and private IDs and verifies counts for outsiders and members. The default feed returned 1,000 of 2,000 posts. The cursor measurement is a benchmark query. The product still needs a stable multi-column cursor and application-level pagination to cover equal timestamps and a moving feed.
+
+Five fresh Chromium desktop navigations to the populated Groups page used `web-vitals` 5.1.0 and a real type-to-filter interaction. LCP samples were 172, 124, 132, 124 and 120 ms, with a median of 124 ms. CLS was 0 and INP was 24 ms in all five runs. These are local lab results with desktop CPU and loopback networking. Production field metrics and representative mobile/network-throttled samples remain open.
+
+An authenticated SQL transaction separately measured three query plans. The 25-row feed used `idx_posts_created_at` and executed in 0.181 ms, with 9 shared buffer hits. The 200-row group fixture returned 100 visible rows using a sequential scan and sort in 2.469 ms, with 571 shared buffer hits. The count function returned those 100 rows in 5.650 ms when supplied all 200 IDs, with 1,177 shared buffer hits. All fixtures rolled back. These are individual server-side runs.

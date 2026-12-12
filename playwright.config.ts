@@ -29,7 +29,7 @@ export default defineConfig({
     url: baseURL,
     timeout: 30_000,
     env: {
-      NEXT_PUBLIC_SUPABASE_URL: authenticated ? "http://127.0.0.1:41421" : "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_URL: authenticated ? "http://127.0.0.1:41421" : "http://127.0.0.1:41425",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: authenticated ? process.env.TECHMON_TEST_ANON_KEY ?? "" : "synthetic-build-key",
       CRON_SECRET: "",
       SUPABASE_SERVICE_ROLE_KEY: "",
