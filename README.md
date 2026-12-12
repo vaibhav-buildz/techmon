@@ -11,7 +11,7 @@
 
   <br />
 
-  [![Next.js](https://img.shields.io/badge/Next.js-16.2_(App_Router)-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
+  [![Next.js](https://img.shields.io/badge/Next.js-16.5_(App_Router)-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
   [![React](https://img.shields.io/badge/React-19.2-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
   [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4.0-38BDF8?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
@@ -27,6 +27,10 @@
 
 ---
 
+![TechMon public landing page with links to sign up and log in](docs/images/techmon-landing.png)
+
+[Contributing](CONTRIBUTING.md) · [Deployment](docs/deployment.md) · [Release notes](docs/release-notes.md) · [Architecture audit](reports/testing/ARCHITECTURE_AUDIT.md)
+
 ## 📌 Executive Summary
 
 **Techmon** reimagines professional and social networking for the engineering community. Traditional platforms force developers to compartmentalize: code repositories live on GitHub, polished resumes live on LinkedIn, and creative visual updates live on Instagram or X. 
@@ -37,10 +41,10 @@
 
 ## 💎 Key Engineering Highlights
 
-Built with modern engineering standards to demonstrate production-grade software craftsmanship:
+See the [release-readiness report](reports/testing/RELEASE_READINESS_REPORT.md) for verification and open release gates.
 
 - ⚡ **Cutting-Edge Stack**: Powered by **Next.js 16 (App Router)** and **React 19**, taking advantage of server/client component boundaries, React streaming, and optimistic mutations.
-- 🛡️ **Zero-Trust Database Security**: 100% of tables are fortified with **PostgreSQL Row-Level Security (RLS)**, ensuring data access logic is validated directly at the database engine level.
+- 🛡️ **Zero-Trust Database Security**: **PostgreSQL Row-Level Security (RLS)** policies enforce row-level access in the database.
 - 🔄 **Real-Time WebSocket Sync**: Realtime data channels for direct messaging, read receipts, and live notification counts without client polling.
 - 🎨 **In-Browser Media & Canvas Engine**: Zero-external-dependency live camera capture tool with custom HTML5 Canvas drawing, font engines, and sticker overlays.
 - 👥 **Multi-Session Account Switcher**: Instagram-style instant multi-account switching managed via secure persistent local session tokens.
@@ -111,7 +115,7 @@ flowchart TB
 * **Viewer Analytics**: Real-time story view counts with chronological viewer inspection.
 
 ### 3. 💬 Real-Time Direct Messaging (DMs)
-* **WebSocket Realtime Messaging**: Instant message delivery with sub-100ms latency via Supabase Realtime publications.
+* **WebSocket Realtime Messaging**: Instant message delivery via Supabase Realtime publications.
 * **Rich Attachments**:
   * Photos, videos, and multi-format files with download capabilities.
   * **In-Chat Audio Notes**: Voice recording and playback.
@@ -285,40 +289,31 @@ techmon/
 
 ## ⚡ Quick Start
 
-### Prerequisites
-* **Node.js**: `18.x` or higher (Node 20+ recommended)
-* **Package Manager**: `npm`, `pnpm`, or `yarn`
-* **Database**: Free tier [Supabase](https://supabase.com/) project
+Install Node.js 24, npm, Docker, and Supabase CLI 3.6.0.
 
-### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-username/techmon.git
-cd techmon/techmon
+git clone https://github.com/vaibhav-buildz/techmon.git
+cd techmon
+npm ci
+supabase start -x edge-runtime,imgproxy,postgres-meta,supavisor
 ```
 
-### 2. Install Dependencies
-```bash
-npm install
-```
+Startup applies the checked-in migrations to the disposable database. Follow the [local Supabase guide](supabase/README.md) for ports, test credentials, and running integration tests.
 
-### 3. Configure Environment Variables
-Create a `.env.local` file in the `techmon` root directory:
+Create `.env.local` in the repository root. Get the local anonymous key from `supabase status -o env`.
+
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:41421
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-local-anon-key
 ```
 
-### 4. Apply Database Migrations
-All 22+ tables, RLS policies, storage buckets, triggers, and RPC procedures are packaged into a single migration file:
-1. Go to your **Supabase Dashboard** -> **SQL Editor**.
-2. Open [`supabase/migrations/20260806000000_bootstrap_techmon.sql`](supabase/migrations/20260806000000_bootstrap_techmon.sql).
-3. Paste the contents into the SQL Editor and click **Run**.
-
-### 5. Launch Development Server
 ```bash
-npm run dev
+npm run dev -- --hostname 127.0.0.1 --port 3100
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+Open [TechMon locally](http://127.0.0.1:3100). For email confirmation and password recovery, open [Mailpit](http://127.0.0.1:41424).
+
+Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run test:db` before review. See the [contribution guide](CONTRIBUTING.md) for pull requests and the [deployment guide](docs/deployment.md) for hosted environments.
 
 ---
 
