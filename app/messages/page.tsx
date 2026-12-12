@@ -16,7 +16,6 @@ import {
   Mic,
   BarChart2,
   X,
-  Download,
   Trash2,
   Check,
   CheckCircle2,
@@ -26,6 +25,7 @@ import {
   EyeOff
 } from "lucide-react";
 import CameraCaptureModal from "@/components/CameraCaptureModal";
+import MessageAttachment, { messageAttachmentPath } from "@/components/MessageAttachment";
 
 type UserProfile = {
   id: string;
@@ -508,7 +508,8 @@ export default function MessagesPage() {
       else if (currentMediaType === "image") fileExt = "jpg";
       else if (currentMediaType === "audio") fileExt = "webm";
       else if (currentMediaType === "document" && docName) {
-        fileExt = docName.split('.').pop() || "bin";
+        const extension = docName.split(".").pop();
+        fileExt = extension && /^[a-z0-9]{1,12}$/i.test(extension) ? extension : "bin";
       }
 
       const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
@@ -524,8 +525,7 @@ export default function MessagesPage() {
         .upload(filePath, currentMediaFile, { contentType });
         
       if (!uploadError) {
-        const { data: publicUrlData } = supabase.storage.from("messages").getPublicUrl(filePath);
-        uploadedMediaUrl = publicUrlData.publicUrl;
+        uploadedMediaUrl = filePath;
       } else {
         console.error("Storage upload error:", uploadError);
       }
@@ -648,9 +648,7 @@ export default function MessagesPage() {
     // Delete file attachment from storage if present
     if (msg.media_url) {
       try {
-        const filePath = msg.media_url.includes("/messages/")
-          ? msg.media_url.split("/messages/").pop()
-          : null;
+        const filePath = messageAttachmentPath(msg.media_url, msg.sender_id);
 
         if (filePath) {
           await supabase.storage.from("messages").remove([filePath]);
@@ -987,61 +985,8 @@ export default function MessagesPage() {
                                 );
                               })()}
 
-                              {/* Image & Video Render */}
-                              {msg.media_url && (msg.media_type === "image" || msg.media_type === "video") && (
-                                <div className="mb-2 -mx-1 -mt-1 overflow-hidden rounded-xl relative">
-                                  {msg.media_type === "video" ? (
-                                    <video src={msg.media_url} controls className="w-full max-h-64 object-cover" />
-                                  ) : (
-                                    <img src={msg.media_url} alt="Attachment" className="w-full max-h-64 object-cover" />
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Document Render */}
-                              {msg.media_type === "document" && (
-                                <div className={`p-3 rounded-xl border flex items-center gap-3 mb-2 ${
-                                  isMine ? 'bg-white/10 border-white/20 text-white' : 'bg-gray-50 border-border text-heading'
-                                }`}>
-                                  <div className={`p-2.5 rounded-lg shrink-0 ${isMine ? 'bg-white/20' : 'bg-gray-200 text-gray-700'}`}>
-                                    <FileText className="w-6 h-6" />
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <div className="font-medium text-sm truncate">{msg.content || "Document"}</div>
-                                    <div className={`text-xs ${isMine ? 'text-white/70' : 'text-gray-500'} font-mono uppercase mt-0.5`}>
-                                      Document File
-                                    </div>
-                                  </div>
-                                  {msg.media_url && (
-                                    <a
-                                      href={msg.media_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      download
-                                      className={`p-2 rounded-full transition-colors ${
-                                        isMine ? 'hover:bg-white/20 text-white' : 'hover:bg-gray-200 text-gray-600'
-                                      }`}
-                                      title="Download Document"
-                                    >
-                                      <Download className="w-5 h-5" />
-                                    </a>
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Voice Note Audio Render */}
-                              {msg.media_type === "audio" && (
-                                <div className="mb-1 py-1">
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <Mic className="w-4 h-4" />
-                                    <span className="text-xs font-mono uppercase tracking-wider">Voice Note</span>
-                                  </div>
-                                  {msg.media_url ? (
-                                    <audio controls src={msg.media_url} className="w-full max-w-xs h-10 rounded" />
-                                  ) : (
-                                    <div className="text-xs italic">Audio uploading...</div>
-                                  )}
-                                </div>
+                              {(msg.media_type === "image" || msg.media_type === "video" || msg.media_type === "audio" || msg.media_type === "document") && (
+                                <MessageAttachment message={msg} isMine={isMine} />
                               )}
 
                               {/* Poll Render */}

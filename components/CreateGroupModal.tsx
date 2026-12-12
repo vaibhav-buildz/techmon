@@ -136,7 +136,7 @@ export default function CreateGroupModal({
     setError(null);
 
     try {
-      // 1. Insert into groups table
+      // The database creates the administrator membership in the same transaction.
       const { data: groupData, error: groupError } = await supabase
         .from("groups")
         .insert({
@@ -151,17 +151,6 @@ export default function CreateGroupModal({
         .single();
 
       if (groupError) throw groupError;
-
-      // 2. Add creator as admin in group_members table
-      const { error: memberError } = await supabase.from("group_members").insert({
-        group_id: groupData.id,
-        user_id: currentUserId,
-        role: "admin",
-      });
-
-      if (memberError) {
-        console.error("Error inserting group admin member:", memberError);
-      }
 
       onGroupCreated({
         ...groupData,

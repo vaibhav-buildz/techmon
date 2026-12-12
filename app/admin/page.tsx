@@ -210,7 +210,11 @@ export default function AdminPage() {
     if (id === myId) return alert("Can't modify yourself.");
     if (!confirm(ban ? "Unban this user?" : "Ban this user?")) return;
     setBusy(id);
-    await supabase.from("profiles").update({ is_banned: !ban }).eq("id", id);
+    const { error } = await supabase.rpc("set_profile_moderation", { target_profile: id, banned_status: !ban });
+    if (error) {
+      setBusy("");
+      return alert("Could not update the ban status for this account.");
+    }
     setUsers(p => p.map(u => u.id === id ? { ...u, is_banned: !ban } : u));
     setBusy("");
   };
@@ -219,7 +223,11 @@ export default function AdminPage() {
     if (id === myId) return alert("Can't modify yourself.");
     if (!confirm(isAdm ? "Remove admin?" : "Grant admin?")) return;
     setBusy(id);
-    await supabase.from("profiles").update({ is_admin: !isAdm }).eq("id", id);
+    const { error } = await supabase.rpc("set_profile_moderation", { target_profile: id, admin_status: !isAdm });
+    if (error) {
+      setBusy("");
+      return alert("Could not update the admin role for this account.");
+    }
     setUsers(p => p.map(u => u.id === id ? { ...u, is_admin: !isAdm } : u));
     setBusy("");
   };
@@ -244,7 +252,11 @@ export default function AdminPage() {
       if (r.target_id === myId) return alert("Can't modify yourself.");
       if (!confirm("Ban this reported user account?")) return;
       setReportBusy(r.id);
-      await supabase.from("profiles").update({ is_banned: true }).eq("id", r.target_id);
+      const { error } = await supabase.rpc("set_profile_moderation", { target_profile: r.target_id, banned_status: true });
+      if (error) {
+        setReportBusy("");
+        return alert("Could not ban the reported account.");
+      }
       setUsers(p => p.map(u => u.id === r.target_id ? { ...u, is_banned: true } : u));
       await supabase.from("reports").update({ status: "reviewed" }).eq("id", r.id);
       setReports(p => p.filter(x => x.id !== r.id));
