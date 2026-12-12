@@ -285,3 +285,30 @@ test("INT-12 an abandoned cleanup lease is recovered without duplicate deletion"
     await admin.from("story_media_cleanup").delete().eq("object_name", path);
   }
 });
+
+test("INT-13 members can leave and group moderation respects role boundaries", async () => {
+  const team = result(await sender.api.from("groups").insert({
+    created_by: sender.id, name: "Synthetic membership lifecycle", is_private: true,
+  }).select("id").single());
+
+  result(await admin.from("group_members").insert([
+    { group_id: team.id, user_id: recipient.id, role: "moderator" },
+    { group_id: team.id, user_id: outsider.id, role: "member" },
+  ]));
+
+  const remove = (actor, userId) => actor.api.from("group_members").delete()
+    .match({ group_id: team.id, user_id: userId }).select("user_id");
+
+  assert.deepEqual(result(await remove(outsider, recipient.id)), []);
+  assert.deepEqual(result(await remove(recipient, sender.id)), []);
+  assert.deepEqual(result(await remove(outsider, outsider.id)), [{ user_id: outsider.id }]);
+  assert.deepEqual(result(await outsider.api.from("groups").select("id").eq("id", team.id)), []);
+
+  result(await admin.from("group_members").insert({
+    group_id: team.id, user_id: outsider.id, role: "member",
+  }));
+  assert.deepEqual(result(await remove(recipient, outsider.id)), [{ user_id: outsider.id }]);
+  assert.deepEqual(result(await remove(sender, recipient.id)), [{ user_id: recipient.id }]);
+  assert.deepEqual(result(await sender.api.from("group_members").select("user_id").eq("group_id", team.id)),
+    [{ user_id: sender.id }]);
+});

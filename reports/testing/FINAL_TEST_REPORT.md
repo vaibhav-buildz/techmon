@@ -38,3 +38,9 @@ The tracker contains 18 issue groups, including 10 candidate fixes verified in t
 These totals use the final successful local runs and exclude earlier failing attempts. The authenticated Windows browser run logged a libuv shutdown assertion after reporting all cases passed. The command exited successfully. GitHub Actions provides a Linux check.
 
 ESLint reported 0 errors and 54 individually documented image warnings. TypeScript, the build and npm audit passed. The application database restore reproduced 26 tables, all 12 migration-history entries and the story-cleanup and poll routines. Production still serves the earlier commit `f364650`. The PR remains in draft. Complete hosted Preview isolation, live OAuth, hosted database rollout and full feature coverage remain open.
+
+## Group membership removal milestone
+
+- The candidate adds a forward migration for group membership removal. A member can leave, moderators can remove ordinary members, and other administrators cannot remove the group creator. The UI updates its membership display after the database confirms a deletion.
+- All 13 isolated Supabase integration scenarios passed, including INT-13 for private membership and role boundaries. The new authenticated browser scenario passed in six Chromium, Firefox and WebKit configurations. TypeScript, the production build, embedded SQL tests and lint passed. Lint retains 54 documented image warnings.
+- Vercel's two latest production records were sourced from `master`. The migration and browser checks ran against the disposable local project. Hosted Preview isolation and the earlier release gates remain open.

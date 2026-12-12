@@ -119,12 +119,15 @@ export default function GroupsPage() {
     try {
       if (group.isMember) {
         // Leave Group
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("group_members")
           .delete()
-          .match({ group_id: group.id, user_id: currentUserId });
+          .match({ group_id: group.id, user_id: currentUserId })
+          .select("user_id")
+          .maybeSingle();
 
         if (error) throw error;
+        if (!data) throw new Error("No membership was removed. Refresh the group and try again.");
 
         setGroups((prev) =>
           prev.map((g) =>

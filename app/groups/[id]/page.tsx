@@ -184,12 +184,15 @@ export default function GroupDetailPage() {
     try {
       if (isMember) {
         // Leave
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("group_members")
           .delete()
-          .match({ group_id: group.id, user_id: currentUserId });
+          .match({ group_id: group.id, user_id: currentUserId })
+          .select("user_id")
+          .maybeSingle();
 
         if (error) throw error;
+        if (!data) throw new Error("No membership was removed. Refresh the group and try again.");
 
         setGroup((prev) =>
           prev
@@ -253,12 +256,15 @@ export default function GroupDetailPage() {
     if (!confirm("Are you sure you want to remove this member from the group?")) return;
 
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("group_members")
         .delete()
-        .match({ group_id: groupId, user_id: memberUserId });
+        .match({ group_id: groupId, user_id: memberUserId })
+        .select("user_id")
+        .maybeSingle();
 
       if (error) throw error;
+      if (!data) throw new Error("No membership was removed. Refresh the group and try again.");
 
       setMembers((prev) => prev.filter((m) => m.user_id !== memberUserId));
       setGroup((prev) => (prev ? { ...prev, memberCount: Math.max(0, (prev.memberCount || 1) - 1) } : null));
@@ -804,7 +810,7 @@ export default function GroupDetailPage() {
                       </Link>
 
                       {/* Admin Management Options */}
-                      {isAdmin && !isSelf && (
+                      {isAdmin && !isSelf && m.user_id !== group.created_by && (
                         <button
                           onClick={() => handleRemoveMember(m.user_id)}
                           className="px-3 py-1.5 bg-red-500/10 text-red-500 border border-red-500/20 hover:bg-red-500/20 rounded-lg font-mono text-xs transition-colors"
