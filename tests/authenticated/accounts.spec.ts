@@ -107,7 +107,94 @@ test("recovery email resets the password for an existing synthetic account", asy
     await page.getByPlaceholder("Repeat new password").fill(password);
     await page.getByRole("button", { name: "Reset Password" }).click();
     await expect(page.getByText("Password updated successfully", { exact: false })).toBeVisible();
+    const anonKey = process.env.TECHMON_TEST_ANON_KEY;
+    if (!anonKey) throw new Error("Missing local TechMon anonymous key");
+    const verifier = createClient(localApi, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const oldLogin = await verifier.auth.signInWithPassword({ email, password: previousPassword });
+    expect(oldLogin.error?.code).toBe("invalid_credentials");
+    const newLogin = await verifier.auth.signInWithPassword({ email, password });
+    expect(newLogin.error).toBeNull();
+    expect(newLogin.data.user?.id).toBe(data.user.id);
   } finally {
     await admin.auth.admin.deleteUser(data.user.id);
+  }
+});
+
+test("a local Auth redirect opens the profile through the app callback", async ({ page, baseURL }) => {
+  const serviceKey = process.env.TECHMON_TEST_SERVICE_KEY;
+  if (!serviceKey) throw new Error("Missing local TechMon service role key");
+  const admin = createClient(localApi, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const email = `callback-${randomUUID()}@example.test`;
+  const { data: account, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (error) throw error;
+  try {
+    const link = await admin.auth.admin.generateLink({
+      type: "magiclink", email, options: { redirectTo: `${baseURL}/auth/callback` },
+    });
+    if (link.error) throw link.error;
+    expect(new URL(link.data.properties.action_link).origin).toBe(localApi);
+    await page.route("https://**/*", (route) => route.abort("blockedbyclient"));
+    await page.goto(link.data.properties.action_link);
+    await expect(page).toHaveURL(/\/profile\/callback-/);
+    await expect(page.getByRole("link", { name: /edit profile/i })).toBeVisible();
+  } finally {
+    const result = await admin.auth.admin.deleteUser(account.user.id);
+    if (result.error) throw result.error;
+  }
+});
+
+test("an invalid local recovery token stays on the rejected-link screen", async ({ page, baseURL }) => {
+  await page.route("https://**/*", (route) => route.abort("blockedbyclient"));
+  const verification = new URL("/auth/v1/verify", localApi);
+  verification.search = new URLSearchParams({
+    token: randomUUID(), type: "recovery", redirect_to: `${baseURL}/reset-password`,
+  }).toString();
+  await page.goto(verification.toString());
+  await expect(page).toHaveURL(/\/reset-password/);
+  await expect(page.getByRole("link", { name: "Request New Reset Link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reset Password", exact: true })).toHaveCount(0);
+});
+
+test("a stale browser session with a revoked refresh token returns to sign-in", async ({ page }) => {
+  const serviceKey = process.env.TECHMON_TEST_SERVICE_KEY;
+  if (!serviceKey) throw new Error("Missing local TechMon service role key");
+  const admin = createClient(localApi, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const email = `expired-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  const { data: account, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw error;
+  try {
+    await page.route("https://**/*", (route) => route.abort("blockedbyclient"));
+    await page.goto("/login");
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.locator("form").getByRole("button", { name: "Sign In" }).click();
+    await expect(page).toHaveURL(/\/profile\/expired-/);
+
+    const accessToken = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((name) => name.startsWith("sb-") && name.endsWith("-auth-token"));
+      const stored = key && localStorage.getItem(key);
+      if (!key || !stored) throw new Error("Browser session missing");
+      const session = JSON.parse(stored);
+      // Move the browser's expiry forward without waiting for the signed JWT to age.
+      localStorage.setItem(key, JSON.stringify({ ...session, expires_at: 1 }));
+      return session.access_token as string;
+    });
+    const revoked = await admin.auth.admin.signOut(accessToken, "global");
+    if (revoked.error) throw revoked.error;
+
+    const refresh = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.origin === localApi && url.pathname === "/auth/v1/token" &&
+        url.searchParams.get("grant_type") === "refresh_token";
+    });
+    await page.goto("/profile/edit");
+    expect((await refresh).ok()).toBe(false);
+    await expect(page).toHaveURL(/\/login$/);
+  } finally {
+    const result = await admin.auth.admin.deleteUser(account.user.id);
+    if (result.error) throw result.error;
   }
 });

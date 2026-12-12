@@ -54,3 +54,9 @@ ESLint reported 0 errors and 54 individually documented image warnings. TypeScri
 ### Message index migration
 
 The disposable database applied migration `20261212164021` and the resulting B-tree definition matched the measured query plan. All 14 normalized migration checksums matched the manifest. The 13 integration scenarios and six messaging browser instances passed again after the migration. These are reruns of the scenarios above. See the [query-plan comparison](PERFORMANCE_REPORT.md#direct-message-query-plans).
+
+## Phase 3 Auth, profile and recovery milestone
+
+- Eleven unique authenticated workflows passed in six Chromium, Firefox and WebKit configurations, for 66 executions. Five added scenarios cover local Auth callback, invalid recovery, refresh rejection after revocation, cross-account profile and follow state, and portfolio lifecycle. The existing recovery test also verifies old credentials fail and the replacement password succeeds.
+- Production build, TypeScript, six Node tests and all 19 embedded SQL cases passed. ESLint returned zero errors and 48 documented dynamic-image warnings after switching six first-party logos to Image.
+- The offline restore recovered all 14 migration records, a synthetic Auth account and verified password hash, its post, Storage metadata and matching object bytes. See [catalog and recovery](DATABASE_AUDIT.md#phase-3-catalog-and-recovery) for method and scope.

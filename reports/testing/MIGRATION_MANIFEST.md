@@ -2,6 +2,8 @@
 
 Apply the bootstrap only to a new database or after separately verifying the migration history of an existing project. These SHA-256 values use UTF-8 without a BOM and LF line endings to make the manifest stable across checkouts.
 
+Phase 3 restored all 14 local migration-history records from the offline database backup. The hosted project returned no recorded migrations. See the [catalog comparison](DATABASE_AUDIT.md#phase-3-catalog-and-recovery) before deciding how to adopt the hosted baseline.
+
 | Order | Migration | SHA-256 |
 | ---: | --- | --- |
 | 1 | 20260806000000_bootstrap_techmon.sql | 1350893c0343a3c442a54ae2943686d79c69df926e62fa45c7927b801482b03f |

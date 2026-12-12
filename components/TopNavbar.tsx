@@ -3,6 +3,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import CreatePostModal from "./CreatePostModal";
@@ -130,7 +131,7 @@ export default function TopNavbar({ user, profile }: Props) {
         <div className="flex items-center">
           <Link href="/" className="flex items-center gap-2.5 group">
             <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center p-1 group-hover:bg-accent/20 group-hover:scale-105 transition-all">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-full h-full object-contain" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-full h-full object-contain" />
             </div>
             <span className="text-2xl md:text-3xl font-heading font-bold tracking-tight text-heading group-hover:text-accent transition-colors">
               Techmon

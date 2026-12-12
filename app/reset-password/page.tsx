@@ -4,6 +4,7 @@ import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { receivedRecoveryRedirect, supabase } from "@/lib/supabase";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 export default function ResetPasswordPage() {
@@ -129,7 +130,7 @@ export default function ResetPasswordPage() {
         <div className="bg-surface border border-border shadow-sm rounded-xl p-6 md:p-8 space-y-6">
           <div className="text-left flex flex-col gap-4">
             <div className="flex items-center gap-2">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-8 h-8" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-8 h-8" />
               <span className="text-2xl font-heading font-bold tracking-tight text-heading">Techmon</span>
             </div>
             <div>

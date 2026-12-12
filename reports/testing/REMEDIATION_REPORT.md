@@ -16,21 +16,19 @@ Phase 2 restored disposable Supabase, added real Auth and data-service CI, switc
 
 ### Native image warnings
 
-Each remaining ESLint image warning is recorded below. Keep the warning visible until the corresponding image has a reviewed dimension and optimization policy.
+Phase 3 converted the six first-party SVG logos to Next.js Image with explicit dimensions. The 48 remaining warnings cover dynamic user images, browser-generated previews, or signed private media. Keep each warning visible until its source and loading policy are reviewed.
 
 | Location | Reason |
 | --- | --- |
 | `app/admin/page.tsx:429` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/admin/page.tsx:510` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/admin/page.tsx:519` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
-| `app/forgot-password/page.tsx:44` | Static vector logo uses intrinsic SVG scaling. |
 | `app/groups/[id]/page.tsx:439` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/groups/[id]/page.tsx:624` | Preview uses a browser-generated object URL and stays local. |
 | `app/groups/[id]/page.tsx:699` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/groups/[id]/page.tsx:744` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/groups/[id]/page.tsx:773` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/groups/page.tsx:305` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
-| `app/login/page.tsx:136` | Static vector logo uses intrinsic SVG scaling. |
 | `app/messages/page.tsx:816` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/messages/page.tsx:879` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/messages/page.tsx:1114` | Preview uses a browser-generated object URL and stays local. |
@@ -38,8 +36,6 @@ Each remaining ESLint image warning is recorded below. Keep the warning visible 
 | `app/profile/[username]/page.tsx:962` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/profile/[username]/page.tsx:1159` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/profile/edit/page.tsx:304` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
-| `app/reset-password/page.tsx:132` | Static vector logo uses intrinsic SVG scaling. |
-| `app/signup/page.tsx:124` | Static vector logo uses intrinsic SVG scaling. |
 | `components/CameraCaptureModal.tsx:694` | Preview uses a browser-generated object URL and stays local. |
 | `components/CommentItem.tsx:81` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `components/CreateGroupModal.tsx:277` | Preview uses a browser-generated object URL and stays local. |
@@ -70,7 +66,5 @@ Each remaining ESLint image warning is recorded below. Keep the warning visible 
 | `components/StoryViewer.tsx:329` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `components/SuggestedUsers.tsx:126` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `components/SwitchAccountModal.tsx:88` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `components/TopBar.tsx:10` | Static vector logo uses intrinsic SVG scaling. |
 | `components/TopNavbar.tsx:117` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `components/TopNavbar.tsx:133` | Static vector logo uses intrinsic SVG scaling. |
 | `components/TopNavbar.tsx:281` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |

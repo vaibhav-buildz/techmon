@@ -1,5 +1,7 @@
 # Bug tracker
 
+Phase 3 added real browser regressions for local Auth callback and recovery, profile editing, follow state, and the text portfolio lifecycle. The hosted OAuth and schema issues in BUG-09 and BUG-11 remain open.
+
 Priority ranges from P0 (critical) to P3 (low). Candidate fixes are verified in the listed local environment. The production deployment was unchanged.
 
 | ID | Priority | Finding and root cause | Fix or release gap | Status |

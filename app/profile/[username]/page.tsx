@@ -814,7 +814,7 @@ export default function ProfilePage() {
                 </div>
               )}
 
-              <div className="flex items-center gap-3">
+              <div role="group" aria-label="Profile actions" className="flex items-center gap-3">
                 {isOwner ? (
                   <Link
                     href="/profile/edit"

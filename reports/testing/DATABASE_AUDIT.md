@@ -28,3 +28,21 @@ See the [SHA-256 migration manifest](MIGRATION_MANIFEST.md). Docker Desktop was 
 The hosted read-only catalog listed 25 public tables, 43 foreign keys (42 cascades), 30 indexes and 74 RLS policies. Differences included missing application RPCs/publication entries, missing group/project buckets and a missing trending view, plus profile, group-membership and story-view fields. The candidate adds application objects and has been rehearsed against the local services. Hosted grants and policy equivalence remain pending.
 
 A raw full local dump hit permission errors in managed Realtime functions and Vault. The application-scoped dump restored successfully into a new disposable database after excluding those managed schemas and precreating the Vault extension schema. The final snapshot restored 26 public tables and all 12 migration-history rows. The restored database contained the story-cleanup and poll routines. Hosted point-in-time recovery, underlying Storage bytes and managed service restoration remain separate release gates.
+
+## Phase 3 catalog and recovery
+
+Read-only catalog queries compared the disposable candidate to the hosted TechMon project. The hosted migration history was empty. The local stack records all 14 versions. Counts below describe metadata visible to the tools, and policy names alone do not establish semantic equivalence.
+
+| Catalog | Local | Hosted | Material differences |
+| --- | ---: | ---: | --- |
+| Public tables | 26 | 25 | Hosted lacks `story_media_cleanup`. RLS was enabled on all visible public tables on both sides. |
+| Public column entries | 182 | 159 | Hosted retains `group_members.joined_at`, `highlight_stories.added_at`, `posts.tags` and `story_views.viewed_at`. The candidate has extra columns for login history, notifications and migration compatibility. |
+| Public indexes | 51 | 30 | Hosted lacks the candidate message-time index and the catalog entry named `idx_posts_created_at`. Compare equivalent index definitions before creating indexes on existing data. |
+| Public and Storage policy entries | 130 | 91 | Candidate adds the active-account restrictions, group role boundaries and additional private Storage protections. Verify effective grants and definitions on an isolated clone. |
+| Public routine names | 8 | 1 | The catalog lacks the candidate cleanup, voting and count helpers. |
+| Non-internal Auth and public triggers visible in catalog | 6 | 0 | Verify existing account provisioning with the hosted owner before baseline adoption. |
+| Public tables in `supabase_realtime` | 2 | 0 | Both stacks have the publication. Candidate includes messages and notifications. |
+
+The local recovery rehearsal used a full database logical dump taken as `supabase_admin`, a separate role export without passwords, and an archive of the local Storage volume. A network-disabled PostgreSQL container running the same local image restored the dump with fail-fast error handling. It recovered 14 migrations, 26 public tables, the synthetic Auth account and verifiable password hash, its post, Storage metadata, two application routines, 130 policies and both Realtime publication entries. The archive restored the fixture object's bytes with the original SHA-256. Only synthetic data was used.
+
+The restore verified PostgreSQL and filesystem state offline. Starting Auth, Storage, and Realtime from that restored copy and exercising the resulting HTTP/WebSocket endpoints remain independent checks. The local source stack continues to verify those services through their normal entry points. The [migration and recovery sequence](../../docs/deployment.md#migration-and-recovery-sequence) records the hosted prerequisites.

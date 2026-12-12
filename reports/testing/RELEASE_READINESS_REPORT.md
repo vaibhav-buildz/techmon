@@ -19,3 +19,7 @@ The remediation branch can be reviewed and rerun locally. It should not be merge
 **NOT PRODUCTION READY.** The candidate clears local lint errors and runs against actual disposable Supabase services. The production release and hosted database remain unchanged. PR #1 remains a draft. Complete functional coverage, hosted Preview isolation, live OAuth, hosted schema/backup compatibility and the outstanding security and operational checks remain release gates.
 
 The isolated browser suite now verifies live direct-message delivery between two signed-in users and the persisted read flag. All six authenticated scenarios passed across six browser and viewport configurations. The [deployment checklist](DEPLOYMENT_CHECKLIST.md#hosted-preview-dependency) records the shared Vercel settings and the dedicated backend required before hosted authentication or migration rehearsal.
+
+## Phase 3
+
+**NOT PRODUCTION READY.** The isolated Auth and profile milestone passed 11 browser workflows across six configurations. The offline local backup recovered the latest database, role metadata and Storage object bytes. Hosted read-only metadata still differs from the candidate in migration history, policies, routines and Realtime publication membership. Full feature workflows, hosted service recovery, OAuth completion, provider email and isolated Preview remain open. See the [coverage ledger](FEATURE_TEST_MATRIX.md#phase-3-coverage-ledger) and the [migration and recovery sequence](../../docs/deployment.md#migration-and-recovery-sequence).

@@ -1,5 +1,7 @@
 # Architecture audit
 
+Phase 3 used three distinct surfaces. The source Docker stack served authenticated tests on loopback, a second PostgreSQL container without network access validated restore integrity, and hosted TechMon was queried for metadata only. The [catalog comparison](DATABASE_AUDIT.md#phase-3-catalog-and-recovery) records the differences relevant to release.
+
 Audit date: 12 December 2026, India Standard Time. Baseline: `f364650` on `master`.
 
 TechMon runs on Next.js App Router, React, TypeScript and Tailwind. The browser uses Supabase Auth, PostgREST, Storage and Realtime directly. The scheduled story cleanup route is the single application-owned HTTP API found. Next.js compiles screens and public assets, and Vercel schedules the cleanup route. The Supabase service role belongs exclusively in the server runtime.

@@ -5,6 +5,7 @@ import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { addAccount } from "@/lib/accountManager";
 
@@ -133,7 +134,7 @@ export default function LoginPage() {
         <div className="bg-surface border border-border rounded-none p-8 md:p-10 space-y-8 shadow-xs">
           <div className="text-left space-y-3">
             <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-8 h-8" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-8 h-8" />
               <span className="text-2xl font-heading font-bold tracking-tight text-heading group-hover:text-accent transition-colors">
                 Techmon
               </span>
