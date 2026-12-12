@@ -1281,6 +1281,7 @@ export default function MessagesPage() {
 
                     <button
                       type="submit"
+                      aria-label="Send message"
                       disabled={(!newMessage.trim() && !mediaFile && !mediaType) || isSending}
                       className="p-2.5 rounded-full bg-accent text-white hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                     >

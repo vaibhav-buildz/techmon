@@ -31,7 +31,7 @@ Priority ranges from P0 (critical) to P3 (low). Candidate fixes are verified in 
 | BUG-10 | Candidate uses leased cleanup jobs and the actual Storage API. INT-12 verified recovery from an abandoned lease and no duplicate deletion. Hosted cron credentials and schedule verification remain open. |
 | BUG-11 | Candidate migrations and the application restore were rehearsed locally. Hosted parity and isolated Vercel preview remain open. |
 | BUG-12 | Candidate denies Data API and Storage access to restricted sessions, and signs users out in the app. Cross-device Auth token revocation remains open. |
-| BUG-13 | Candidate scopes message updates, serializes votes and protects notification payloads. Broader anti-abuse and full browser messaging remain open. |
+| BUG-13 | Candidate scopes message updates, serializes votes and protects notification payloads. The isolated browser suite now covers two-account live text delivery and the stored read state. Attachment lifecycle, reconnects and broader anti-abuse coverage remain open. |
 | BUG-14 | Zero ESLint errors. Image warnings remain visible with per-location justifications. |
 | BUG-15 | Candidate has folder ownership, MIME and size limits, plus Storage tests. Legacy public group media, signature inspection and general orphan recovery remain open. |
 | BUG-16 | README points to the checked-in migrations and makes no license claim. |

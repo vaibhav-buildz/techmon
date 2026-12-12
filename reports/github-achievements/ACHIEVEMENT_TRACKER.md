@@ -22,9 +22,9 @@ Arctic Code Vault Contributor and Mars 2020 Helicopter Mission recognize histori
 
 ## TechMon workflow
 
-- [PR #1](https://github.com/vaibhav-buildz/techmon/pull/1) is the existing draft from `testing/production-readiness` to `master`. It adds zero merged-PR credit while open. At the audit baseline, build and browser verification passed, while lint and the Realtime portion of integration verification failed. Verify the [release gates](../testing/RELEASE_READINESS_REPORT.md) before marking the PR ready or merging. [Baseline CI](https://github.com/vaibhav-buildz/techmon/actions/runs/48972926004)
+- [PR #1](https://github.com/vaibhav-buildz/techmon/pull/1) is the existing draft from `testing/production-readiness` to `master`. It adds zero merged-PR credit while open. All three CI jobs passed for the group-membership milestone at `d8fc296`. GitHub still reports 16 public merged PRs for the account and 0 stars for TechMon. Verify the [release gates](../testing/RELEASE_READINESS_REPORT.md) before marking the PR ready or merging. [Group membership CI](https://github.com/vaibhav-buildz/techmon/actions/runs/48997626786)
 - Keep related work on the existing PR. Record the PR URL and merged date after GitHub confirms the merge, then recheck the profile for any tier change.
-- A contributor could implement a Storage failure-recovery test or pair on the hosted migration rollback rehearsal. Credit the contributor on the commits they helped write. Check attribution on the merged commit if the PR is squash-merged.
+- A contributor could implement a Storage failure-recovery test or pair on the hosted migration rollback rehearsal. Credit the contributor on the commits they helped write. TechMon preserves those commits with a regular merge commit.
 - The README now points to the live demo, a screenshot, the reproducible local setup and the deployment guide. Use the existing architecture and verification reports when updating release notes. [Repository](https://github.com/vaibhav-buildz/techmon)
 
 ## Discussion tracking

@@ -44,3 +44,9 @@ ESLint reported 0 errors and 54 individually documented image warnings. TypeScri
 - The candidate adds a forward migration for group membership removal. A member can leave, moderators can remove ordinary members, and other administrators cannot remove the group creator. The UI updates its membership display after the database confirms a deletion.
 - All 13 isolated Supabase integration scenarios passed, including INT-13 for private membership and role boundaries. The new authenticated browser scenario passed in six Chromium, Firefox and WebKit configurations. TypeScript, the production build, embedded SQL tests and lint passed. Lint retains 54 documented image warnings.
 - Vercel's two latest production records were sourced from `master`. The migration and browser checks ran against the disposable local project. Hosted Preview isolation and the earlier release gates remain open.
+
+## Direct messaging milestone
+
+- Two disposable users signed in from separate browser contexts. The sender started the conversation from the recipient's profile and sent a text message using the accessible Send message button. The recipient saw it without reloading, and the local Data API confirmed the persisted read flag.
+- The direct-message workflow is one unique scenario with six successful executions across desktop and mobile Chromium, Firefox and WebKit. It covers live text delivery and the stored read state. Attachment lifecycle, live notification latency and hosted Realtime are still separate checks.
+- The full authenticated browser rerun passed all 36 executions across six unique scenarios. This count includes the six messaging executions above. All 13 Supabase integrations, six Node tests and 19 embedded SQL case IDs passed. The build and TypeScript checks passed, and lint returned zero errors with 54 documented warnings.

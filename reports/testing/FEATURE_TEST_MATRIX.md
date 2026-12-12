@@ -64,3 +64,7 @@ See [execution counts](FINAL_TEST_REPORT.md) for the browser results and other c
 ## Phase 2
 
 The Phase 1 entries above are a historical snapshot. Phase 2 adds isolated service checks for profile/archive access, private groups, Storage, Realtime, story cleanup, restrictions, polls, notifications, job applications, and social interactions. Real-browser cases cover sign-in and reload, banned-account sign-out, email confirmation, and password recovery. These cases add depth to FT-02, FT-05, FT-06, FT-08, FT-09, FT-11, FT-13, FT-15, FT-16, FT-18–20, FT-23–27, FT-29–31, FT-33 and FT-37. The full group workflows, provider completion and many remaining cases in the matrix still require complete browser coverage.
+
+| ID | Additional browser evidence | Remaining coverage |
+| --- | --- | --- |
+| FT-24 | In the disposable stack, one user opens a conversation from another user's profile and sends text. The recipient sees it live and the database records it as read. The workflow passes in six browser and viewport configurations. | Other message types, reconnect behavior and hosted Preview verification. |

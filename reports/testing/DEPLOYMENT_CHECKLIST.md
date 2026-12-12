@@ -26,3 +26,12 @@ Vercel deployment history currently offers prior production rollback candidates.
 - [ ] Provision a distinct hosted Preview backend and verify its resolved settings.
 - [ ] Verify both OAuth providers, hosted email, cleanup credentials and rollback with disposable accounts.
 - [ ] Complete the remaining authenticated UI workflows, reconcile hosted grants and policies, and verify Storage object recovery.
+
+### Hosted Preview dependency
+
+The visible Vercel Supabase URL and anonymous-key entries are shared across Production, Preview and Development. Neither has a branch override. The connected Supabase Free organization has two active projects, Techmon and FormSetu, and no dedicated TechMon test backend. Supabase allows two active Free projects. [Vercel environment scopes](https://vercel.com/docs/environment-variables#preview-environment-variables) · [Supabase Free project limit](https://supabase.com/docs/guides/platform/billing-on-supabase#free-plan)
+
+1. Identify an approved, dedicated hosted Supabase project for TechMon Preview. Confirm billing before provisioning any paid capacity.
+2. Apply the reviewed migration manifest on that project, seed synthetic fixtures, and configure test OAuth providers, callback URLs and email delivery there.
+3. Set the isolated project's URL and anonymous key on the Vercel Preview branch `testing/production-readiness`. Scope the cleanup secrets to that Preview branch. Redeploy the branch and verify the deployed client and server resolve the test project before running authenticated checks.
+4. Rehearse the application/database recovery sequence on the isolated project. Use the production deployment ID and commit before and after the rehearsal to confirm the live deployment stayed in place.
