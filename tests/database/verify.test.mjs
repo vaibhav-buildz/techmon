@@ -19,7 +19,7 @@ before(async () => {
     create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
     create schema storage;
     create table storage.buckets (id text primary key, name text, public boolean);
-    create table storage.objects (bucket_id text, name text);
+    create table storage.objects (bucket_id text, name text, owner_id text);
     alter table storage.objects enable row level security;
     grant usage on schema auth, storage to authenticated, anon, service_role;
     grant select, insert, delete on storage.objects to authenticated, anon;
@@ -28,11 +28,12 @@ before(async () => {
     create publication supabase_realtime;
   `);
 
-  const baseline = await readSql("supabase/migrations.sql");
+  const baselineFile = "20260806000000_bootstrap_techmon.sql";
+  const baseline = await readSql(`supabase/migrations/${baselineFile}`);
   // PGlite provides gen_random_uuid without the unused uuid-ossp extension.
   await db.exec(baseline.replace('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";', ""));
   const migrations = await readdir(new URL("supabase/migrations/", repository));
-  for (const migration of migrations.filter((filename) => filename.endsWith(".sql")).sort()) {
+  for (const migration of migrations.filter((filename) => filename.endsWith(".sql") && filename !== baselineFile).sort()) {
     await db.exec(await readSql(`supabase/migrations/${migration}`));
   }
 });

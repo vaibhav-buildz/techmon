@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GET } from "../app/api/cron/cleanup-stories/route.ts";
 
@@ -37,24 +37,36 @@ test("story cleanup requires a service role key even with an anonymous key confi
   assert.equal(response.status, 500);
 });
 
-test("story cleanup returns the count after a successful RPC", async (t) => {
+test("story cleanup uses the Storage API and completes the claimed lease", async (t) => {
   t.mock.property(process, "env", {
     CRON_SECRET: "synthetic-secret",
     NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
     SUPABASE_SERVICE_ROLE_KEY: "synthetic-service-key",
   });
-  const rpc = t.mock.method(globalThis, "fetch", async () => Response.json(4));
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const { pathname } = new URL(url);
+    requests.push([init.method, pathname]);
+    if (pathname.endsWith("/claim_story_cleanup")) {
+      return Response.json([{ object_name: "synthetic/object.jpg", lease_until: "2026-12-12T13:00:00Z" }]);
+    }
+    if (init.method === "DELETE") return Response.json([]);
+    return new Response(null, { status: 204 });
+  });
 
   const response = await GET(new Request("http://localhost/api/cron/cleanup-stories", {
     headers: { authorization: "Bearer synthetic-secret" },
   }));
 
   assert.equal(response.status, 200);
-  assert.equal(rpc.mock.callCount(), 1);
-  assert.equal(new URL(rpc.mock.calls[0].arguments[0]).pathname, "/rest/v1/rpc/cleanup_expired_stories");
+  assert.deepEqual(requests, [
+    ["POST", "/rest/v1/rpc/claim_story_cleanup"],
+    ["DELETE", "/storage/v1/object/stories"],
+    ["PATCH", "/rest/v1/story_media_cleanup"],
+  ]);
   const { success, cleanedUpCount, timestamp } = await response.json();
   assert.equal(success, true);
-  assert.equal(cleanedUpCount, 4);
+  assert.equal(cleanedUpCount, 1);
   assert.ok(Number.isFinite(Date.parse(timestamp)));
 });
 
@@ -75,4 +87,25 @@ test("story cleanup keeps backend error details out of its response", async (t) 
 
   assert.equal(response.status, 500);
   assert.deepEqual(await response.json(), { error: "Story cleanup failed" });
+});
+
+test("story cleanup leaves failed deletions available for a later lease", async (t) => {
+  t.mock.method(console, "error");
+  t.mock.property(process, "env", {
+    CRON_SECRET: "synthetic-secret",
+    NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+    SUPABASE_SERVICE_ROLE_KEY: "synthetic-service-key",
+  });
+  const calls = t.mock.method(globalThis, "fetch", async (url) => {
+    if (new URL(url).pathname.endsWith("/claim_story_cleanup")) {
+      return Response.json([{ object_name: "synthetic/object.jpg", lease_until: "2026-12-12T13:00:00Z" }]);
+    }
+    return Response.json({ message: "Synthetic storage failure" }, { status: 503 });
+  });
+  const response = await GET(new Request("http://localhost/api/cron/cleanup-stories", {
+    headers: { authorization: "Bearer synthetic-secret" },
+  }));
+  assert.equal(response.status, 503);
+  assert.equal(calls.mock.callCount(), 2);
+  assert.deepEqual(await response.json(), { error: "Story cleanup incomplete", cleanedUpCount: 0 });
 });

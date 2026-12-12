@@ -7,6 +7,8 @@
   ### **The Network for People Who Build**
   *A high-performance social ecosystem, developer portfolio hub, and career discovery platform crafted for engineers, tech students, and creators.*
 
+  [Production site](https://techmon-beta.vercel.app/)
+
   <br />
 
   [![Next.js](https://img.shields.io/badge/Next.js-16.2_(App_Router)-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -16,7 +18,6 @@
   [![Supabase](https://img.shields.io/badge/Supabase-Database_&_Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
   [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
   [![Vercel](https://img.shields.io/badge/Vercel-Deployed-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
-  [![License](https://img.shields.io/badge/License-MIT-amber.svg?style=for-the-badge)](LICENSE)
 
   <br />
 
@@ -171,7 +172,7 @@ flowchart TB
 
 ## 🗄️ Database Schema & Security
 
-The platform's relational architecture is codified in [`supabase/migrations.sql`](techmon/supabase/migrations.sql), featuring **22+ relational tables**, custom PL/pgSQL functions, triggers, and Row Level Security:
+The platform's relational architecture is codified in [`supabase/migrations/20260806000000_bootstrap_techmon.sql`](supabase/migrations/20260806000000_bootstrap_techmon.sql), featuring **22+ relational tables**, custom PL/pgSQL functions, triggers, and Row Level Security:
 
 ```
 ┌─────────────────┐       ┌─────────────────┐       ┌─────────────────┐
@@ -277,7 +278,7 @@ techmon/
 │   └── types.ts                      # TypeScript schemas and application types
 ├── public/                           # Static assets, vector logos, & branding
 └── supabase/
-    └── migrations.sql                # Consolidated database DDL, RLS, triggers & storage
+    └── migrations/                 # Ordered database, RLS and Storage migrations
 ```
 
 ---
@@ -310,7 +311,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 ### 4. Apply Database Migrations
 All 22+ tables, RLS policies, storage buckets, triggers, and RPC procedures are packaged into a single migration file:
 1. Go to your **Supabase Dashboard** -> **SQL Editor**.
-2. Open [`supabase/migrations.sql`](techmon/supabase/migrations.sql).
+2. Open [`supabase/migrations/20260806000000_bootstrap_techmon.sql`](supabase/migrations/20260806000000_bootstrap_techmon.sql).
 3. Paste the contents into the SQL Editor and click **Run**.
 
 ### 5. Launch Development Server
@@ -334,7 +335,7 @@ When evaluating full-stack engineering candidates, Techmon demonstrates comprehe
 
 ## 📄 License
 
-Distributed under the **MIT License**. See `LICENSE` for more information.
+This repository does not include a license file.
 
 ---
 

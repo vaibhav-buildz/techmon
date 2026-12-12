@@ -1,4 +1,4 @@
-﻿import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export async function GET(request: Request) {
@@ -25,18 +25,33 @@ export async function GET(request: Request) {
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: cleanedUpCount, error } = await supabaseAdmin.rpc("cleanup_expired_stories");
-
+    const bucket = supabaseAdmin.storage.from("stories");
+    const { data: jobs, error } = await supabaseAdmin.rpc("claim_story_cleanup", {
+      public_url_prefix: bucket.getPublicUrl("").data.publicUrl,
+    });
     if (error) {
-      console.error("[Cron Cleanup] Cleanup RPC failed.", { code: error.code });
+      console.error("[Cron Cleanup] Unable to claim story cleanup.", { code: error.code });
       return Response.json({ error: "Story cleanup failed" }, { status: 500 });
     }
 
-    return Response.json({
-      success: true,
-      cleanedUpCount: cleanedUpCount ?? 0,
-      timestamp: new Date().toISOString(),
-    });
+    let cleanedUpCount = 0;
+    for (const { object_name, lease_until } of (jobs ?? []) as { object_name: string; lease_until: string }[]) {
+      const { error: removalError } = await bucket.remove([object_name]);
+      if (removalError) continue;
+
+      const { error: completionError } = await supabaseAdmin.from("story_media_cleanup")
+        .update({ completed_at: new Date().toISOString() })
+        .eq("object_name", object_name)
+        .eq("lease_until", lease_until);
+      if (!completionError) cleanedUpCount += 1;
+    }
+
+    if (cleanedUpCount !== (jobs?.length ?? 0)) {
+      console.error("[Cron Cleanup] Story media cleanup has outstanding work.");
+      return Response.json({ error: "Story cleanup incomplete", cleanedUpCount }, { status: 503 });
+    }
+
+    return Response.json({ success: true, cleanedUpCount, timestamp: new Date().toISOString() });
   } catch {
     console.error("[Cron Cleanup] Unexpected cleanup failure.");
     return Response.json({ error: "Story cleanup failed" }, { status: 500 });
