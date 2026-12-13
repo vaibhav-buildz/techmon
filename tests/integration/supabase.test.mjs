@@ -140,20 +140,30 @@ test("INT-14 a populated group directory returns counts without revealing privat
   assert.equal(memberCounts.find(({ group_id }) => group_id === privateGroup.id)?.member_count, 2);
 });
 
-test("INT-03 message attachments are accessible through Storage only to the participants", async () => {
-  const path = `${sender.id}/${randomUUID()}.txt`;
+test("INT-03 new and legacy message attachments are private and accessible to participants", async () => {
   const bucket = (actor) => actor.api.storage.from("messages");
+  const paths = [];
   try {
     const conversation = result(await sender.api.from("conversations").insert({ user1_id: sender.id, user2_id: recipient.id }).select().single());
-    result(await bucket(sender).upload(path, "Synthetic attachment", { contentType: "text/plain" }));
-    result(await sender.api.from("messages").insert({
-      sender_id: sender.id, conversation_id: conversation.id, media_url: path, media_type: "document",
-    }));
-    const { signedUrl } = result(await bucket(recipient).createSignedUrl(path, 30));
-    assert.equal(await (await fetch(signedUrl)).text(), "Synthetic attachment");
-    assert.ok((await bucket(outsider).createSignedUrl(path, 30)).error);
+    for (const legacy of [false, true]) {
+      const path = `${sender.id}/${randomUUID()}.txt`;
+      const text = legacy ? "Synthetic legacy attachment" : "Synthetic attachment";
+      result(await bucket(sender).upload(path, text, { contentType: "text/plain" }));
+      paths.push(path);
+      const media_url = legacy ? `https://techmon-preview.example.test/storage/v1/object/public/messages/${path}` : path;
+      const message = result(await sender.api.from("messages").insert({
+        sender_id: sender.id, conversation_id: conversation.id, media_url, media_type: "document",
+      }).select("id").single());
+      const { signedUrl } = result(await bucket(recipient).createSignedUrl(path, 30));
+      assert.equal(await (await fetch(signedUrl)).text(), text);
+      assert.ok((await bucket(outsider).createSignedUrl(path, 30)).error);
+      const publicResponse = await fetch(bucket(sender).getPublicUrl(path).data.publicUrl);
+      assert.ok(!publicResponse.ok, "A former public URL must not serve a private message object");
+      result(await sender.api.from("messages").update({ deleted: true }).eq("id", message.id).select("id").single());
+      assert.ok((await bucket(recipient).createSignedUrl(path, 30)).error);
+    }
   } finally {
-    result(await bucket(sender).remove([path]));
+    if (paths.length) result(await bucket(sender).remove(paths));
   }
 });
 
@@ -189,21 +199,27 @@ test("INT-04 Realtime delivers private messages only to their participants", { t
   }
 });
 
-test("INT-05 cleanup deletes expired media through Storage and preserves active stories", async (t) => {
+test("INT-05 cleanup removes unhighlighted expired media and preserves active and highlighted stories", async (t) => {
   const { GET } = await import("../../app/api/cron/cleanup-stories/route.ts");
   const bucket = sender.api.storage.from("stories");
   const expired = `${sender.id}/${randomUUID()}.png`;
   const active = `${sender.id}/${randomUUID()}.png`;
+  const highlighted = `${sender.id}/${randomUUID()}.png`;
 
   try {
-    for (const [path, ttl] of [[expired, -60000], [active, 86400000]]) {
+    for (const [path, ttl] of [[expired, -60000], [active, 86400000], [highlighted, -60000]]) {
       result(await bucket.upload(path, image, { contentType: "image/png" }));
-      result(await sender.api.from("stories").insert({
+      const story = result(await sender.api.from("stories").insert({
         user_id: sender.id,
         media_type: "image",
         media_url: bucket.getPublicUrl(path).data.publicUrl,
         expires_at: new Date(Date.now() + ttl).toISOString(),
-      }));
+      }).select("id").single());
+      if (path === highlighted) {
+        const highlight = result(await sender.api.from("highlights")
+          .insert({ user_id: sender.id, title: "Synthetic cleanup exclusion" }).select("id").single());
+        result(await sender.api.from("highlight_stories").insert({ story_id: story.id, highlight_id: highlight.id }));
+      }
     }
     t.mock.property(process, "env", {
       NEXT_PUBLIC_SUPABASE_URL: url.origin,
@@ -218,12 +234,14 @@ test("INT-05 cleanup deletes expired media through Storage and preserves active 
     assert.equal(first.status, 200);
     assert.equal((await first.json()).cleanedUpCount, 1);
     assert.ok((await bucket.download(expired)).error);
-    assert.deepEqual(Buffer.from(await result(await bucket.download(active)).arrayBuffer()), image);
+    for (const path of [active, highlighted]) {
+      assert.deepEqual(Buffer.from(await result(await bucket.download(path)).arrayBuffer()), image);
+    }
     const second = await GET(request);
     assert.equal(second.status, 200);
     assert.equal((await second.json()).cleanedUpCount, 0);
   } finally {
-    await admin.storage.from("stories").remove([expired, active]);
+    await admin.storage.from("stories").remove([expired, active, highlighted]);
     await admin.from("story_media_cleanup").delete().eq("object_name", expired);
   }
 });

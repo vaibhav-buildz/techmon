@@ -22,6 +22,12 @@ const BACKGROUNDS = [
   { id: "yellow-red", class: "bg-gradient-to-br from-yellow-300 to-red-400" },
 ];
 
+const POST_MEDIA_TYPES = [
+  "image/jpeg", "image/png", "image/webp", "image/avif", "image/gif",
+  "video/mp4", "video/webm", "video/quicktime",
+];
+const POST_MEDIA_LIMIT = 50 * 1024 * 1024;
+
 export default function CreatePostModal(props: Props) {
   return props.isOpen ? <CreatePostModalContent key={props.initialType} {...props} /> : null;
 }
@@ -41,11 +47,23 @@ function CreatePostModalContent({ isOpen, onClose, userId, initialType = "note" 
   if (!isOpen) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const selectedFile = e.target.files[0];
-      setFile(selectedFile);
-      setFilePreview(URL.createObjectURL(selectedFile));
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
+    if (filePreview) URL.revokeObjectURL(filePreview);
+
+    const validationError = !POST_MEDIA_TYPES.includes(selectedFile.type)
+      ? "Choose a supported photo or video file."
+      : selectedFile.size > POST_MEDIA_LIMIT ? "Choose a file no larger than 50 MiB." : null;
+    setError(validationError);
+    if (validationError) {
+      e.target.value = "";
+      setFile(null);
+      setFilePreview(null);
+      return;
     }
+
+    setFile(selectedFile);
+    setFilePreview(URL.createObjectURL(selectedFile));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -228,10 +246,10 @@ function CreatePostModalContent({ isOpen, onClose, userId, initialType = "note" 
                       <div className="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-3">
                         <Upload className="w-5 h-5 text-accent" />
                       </div>
-                      <p className="mb-1 text-sm font-medium text-heading">Click or drag to upload</p>
-                      <p className="text-xs text-gray-500">SVG, PNG, JPG, GIF or Video</p>
+                      <p className="mb-1 text-sm font-medium text-heading">Choose a photo or video</p>
+                      <p className="text-xs text-gray-500">JPEG, PNG, WebP, AVIF, GIF, MP4, WebM or MOV · 50 MiB max</p>
                     </div>
-                    <input type="file" className="hidden" accept="image/*,video/*" onChange={handleFileChange} />
+                    <input type="file" className="hidden" accept={POST_MEDIA_TYPES.join(",")} onChange={handleFileChange} />
                   </label>
                 ) : (
                   <div className="space-y-3">
@@ -246,7 +264,7 @@ function CreatePostModalContent({ isOpen, onClose, userId, initialType = "note" 
                     <div className="flex justify-center">
                       <label className="text-xs text-accent hover:underline cursor-pointer font-medium">
                         Change
-                        <input type="file" className="hidden" accept="image/*,video/*" onChange={handleFileChange} />
+                        <input type="file" className="hidden" accept={POST_MEDIA_TYPES.join(",")} onChange={handleFileChange} />
                       </label>
                     </div>
 
@@ -263,7 +281,7 @@ function CreatePostModalContent({ isOpen, onClose, userId, initialType = "note" 
             )}
 
             {error && (
-              <div className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-100 mt-4">
+              <div role="alert" className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-100 mt-4">
                 {error}
               </div>
             )}
