@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useCallback } from "react";
 import { X, UserPlus, UserCheck, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -244,8 +246,8 @@ function FollowListModalContent({
                   >
                     {/* Avatar */}
                     {user.avatar_url ? (
-                      <img
-                        src={user.avatar_url}
+                      <Image
+                        src={user.avatar_url} width={40} height={40} unoptimized
                         alt={user.name}
                         className="w-10 h-10 rounded-full object-cover border border-border shrink-0"
                       />

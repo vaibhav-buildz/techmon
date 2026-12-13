@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { X, Link as LinkIcon, Check } from "lucide-react";
@@ -152,7 +154,7 @@ export default function SharePostModal({ isOpen, onClose, postId, currentUserId 
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-9 h-9 rounded-full bg-surface border border-border overflow-hidden shrink-0 flex items-center justify-center font-bold font-mono text-xs text-heading">
                         {user.avatar_url ? (
-                          <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                          <Image src={user.avatar_url} width={36} height={36} unoptimized alt={user.name} className="w-full h-full object-cover" />
                         ) : (
                           user.name.charAt(0).toUpperCase()
                         )}

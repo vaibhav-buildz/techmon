@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useCallback } from "react";
 import { X, UserPlus, UserCheck, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -212,8 +214,8 @@ function LikesModalContent({
                     className="flex items-center gap-3 flex-1 min-w-0 hover:opacity-80 transition-opacity"
                   >
                     {user.avatar_url ? (
-                      <img
-                        src={user.avatar_url}
+                      <Image
+                        src={user.avatar_url} width={48} height={48} unoptimized
                         alt={user.name}
                         className="w-12 h-12 rounded-full object-cover border border-border"
                       />

@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -195,7 +197,7 @@ function JobDetailModalContent({
               >
                 <div className="w-5 h-5 rounded-full overflow-hidden border border-border shrink-0 bg-background">
                   {poster.avatar_url ? (
-                    <img src={poster.avatar_url} alt={poster.name} className="w-full h-full object-cover" />
+                    <Image src={poster.avatar_url} width={20} height={20} unoptimized alt={poster.name} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-muted">
                       {poster.name?.charAt(0).toUpperCase()}

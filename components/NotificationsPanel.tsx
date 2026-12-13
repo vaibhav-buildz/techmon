@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect } from "react";
 import { X, Heart, UserPlus, MessageCircle, Bell, AlertCircle, Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -310,7 +312,7 @@ export default function NotificationsPanel({ isOpen, onClose, userId, onRead }: 
                             <Shield className="w-5 h-5" />
                           </div>
                         ) : notif.actor_profile?.avatar_url ? (
-                          <img src={notif.actor_profile.avatar_url} alt="" className="w-10 h-10 rounded-full object-cover border border-border" />
+                          <Image src={notif.actor_profile.avatar_url} width={40} height={40} unoptimized alt="" className="w-10 h-10 rounded-full object-cover border border-border" />
                         ) : (
                           <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center font-medium text-gray-500 border border-border">
                             {notif.actor_profile?.name ? notif.actor_profile.name.charAt(0).toUpperCase() : "?"}

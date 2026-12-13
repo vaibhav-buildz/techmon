@@ -80,6 +80,11 @@ test("photo and video posts use supported uploads and delete their Storage objec
       await page.getByRole("button", { name: "Delete", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Delete Post?" })).toBeVisible();
       await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await expect.poll(async () => {
+        const remaining = await admin.from("posts").select("id").eq("id", row.data.id);
+        if (remaining.error) throw remaining.error;
+        return remaining.data;
+      }).toEqual([]);
       await reader.reload();
       await expect(reader.getByRole("heading", { name: "Post not found." })).toBeVisible();
       const objects = await bucket.list(owner.id);

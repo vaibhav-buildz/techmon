@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState } from "react";
 import Link from "next/link";
 import { Heart, Send, Trash2, MoreHorizontal, AlertCircle } from "lucide-react";
@@ -77,8 +79,11 @@ export default function CommentItem({ comment, currentUserId, onLike, onReplySub
       <div className={`flex gap-3 ${isReply ? 'mt-3' : 'mt-4'}`}>
         <Link href={`/profile/${comment.profiles.username || comment.user_id}`} className="shrink-0 hover:opacity-80 transition-opacity">
           {comment.profiles.avatar_url ? (
-            <img 
-              src={comment.profiles.avatar_url} 
+            <Image
+              src={comment.profiles.avatar_url}
+              width={isReply ? 24 : 32}
+              height={isReply ? 24 : 32}
+              unoptimized
               alt="" 
               className={`${isReply ? 'w-6 h-6' : 'w-8 h-8'} rounded-full object-cover shrink-0 border border-border`} 
             />

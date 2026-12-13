@@ -2,7 +2,7 @@
 
 **Production release is blocked.** The live deployment remains `f364650` and automatic deployments from `master` remain disabled. Local verification is tracked in the [final test report](FINAL_TEST_REPORT.md).
 
-The release owner still needs a dedicated hosted Preview backend, read-only hosted schema access or a current export, a rehearsed migration and recovery plan on that backend, and live OAuth and email verification. The [deployment checklist](DEPLOYMENT_CHECKLIST.md) and [production release runbook](../../docs/deployment.md#production-release-runbook) contain the current gates and operator procedure.
+Read-only hosted catalog evidence is current. The release owner still needs a dedicated hosted Preview backend, a reviewed and rehearsed migration and recovery plan on that backend, and live OAuth and email verification. The [deployment checklist](DEPLOYMENT_CHECKLIST.md) and [production release runbook](../../docs/deployment.md#production-release-runbook) contain the current gates and operator procedure.
 
 ## Historical verification
 

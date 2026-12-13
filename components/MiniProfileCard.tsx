@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import type { UserProfile } from "@/lib/types";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -58,7 +60,7 @@ export default function MiniProfileCard({ userId }: { userId: string }) {
         <div className="px-4 pb-4 -mt-7 flex flex-col items-center text-center">
           <Link href={`/profile/${profile.username || userId}`} className="block relative bg-surface p-1 rounded-full hover:opacity-90 transition-opacity">
             {profile.avatar_url ? (
-              <img src={profile.avatar_url} alt="Profile" className="w-14 h-14 rounded-full object-cover border border-border" />
+              <Image src={profile.avatar_url} width={56} height={56} unoptimized alt="Profile" className="w-14 h-14 rounded-full object-cover border border-border" />
             ) : (
               <div className="w-14 h-14 rounded-full bg-background border border-border flex items-center justify-center text-lg font-mono font-bold text-heading">
                 {profile.name?.charAt(0)?.toUpperCase() || <CircleUserRound className="w-7 h-7" />}

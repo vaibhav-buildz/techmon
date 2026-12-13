@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState } from "react";
 import { X, Check, Plus, AlertCircle } from "lucide-react";
@@ -85,9 +87,12 @@ function SwitchAccountContent({ isOpen, onClose, currentUserId }: Props) {
                   <div className="flex items-center gap-3">
                     {/* Avatar */}
                     {acc.avatar_url ? (
-                      <img
+                      <Image
                         src={acc.avatar_url}
                         alt={acc.name}
+                        width={40}
+                        height={40}
+                        unoptimized
                         className="w-10 h-10 rounded-full object-cover border border-border"
                       />
                     ) : (

@@ -115,7 +115,7 @@ export default function TopNavbar({ user, profile }: Props) {
       icon: profile?.avatar_url ? null : CircleUserRound, 
       href: profile?.username ? `/profile/${profile.username}` : "/onboarding",
       customIcon: profile?.avatar_url ? (
-        <img src={profile.avatar_url} alt="Profile" className="w-6 h-6 rounded-full object-cover border border-border" />
+        <Image src={profile.avatar_url} alt="Profile" width={24} height={24} unoptimized className="w-6 h-6 rounded-full object-cover border border-border" />
       ) : null
     },
   ];
@@ -259,7 +259,7 @@ export default function TopNavbar({ user, profile }: Props) {
                 className="w-8.5 h-8.5 rounded-full overflow-hidden border border-heading/30 hover:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all block shadow-2xs hover:scale-105 active:scale-95"
               >
                 {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                  <Image src={profile.avatar_url} alt="Profile" width={34} height={34} unoptimized className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-surface flex items-center justify-center font-mono text-xs font-bold text-heading">
                     {profile?.name?.charAt(0)?.toUpperCase() || <CircleUserRound className="w-4 h-4" />}

@@ -91,3 +91,10 @@ Application revision `adbdf62` passed 138 authenticated and 48 public Playwright
 The media test verified PNG and WebM upload and removal in all six configurations. Chromium and Firefox confirmed the intrinsic video dimensions. WebKit confirmed the video element source and the bytes served by Storage. WebKit playback remains unverified.
 
 Five public smoke requests passed against the pinned production release `f364650`. The [database audit](DATABASE_AUDIT.md#hosted-migration-disposition) records the 17-migration local rehearsal and the read-only hosted findings. Live provider completion, hosted email, isolated hosted Preview and managed recovery remain open.
+
+## Phase 4 verification
+
+- Feed, stories and media passed 18 targeted browser executions. The H.264 MP4 fixture advanced the playhead in desktop and mobile WebKit. Chromium and Firefox played WebM. The media test now waits for confirmed database deletion before checking the second browser and Storage. All six media cases passed with that synchronization.
+- Profile search and successful local Auth renewal passed 12 targeted executions. The browser expires cached session metadata and verifies a successful refresh request from actual local Auth. This covers the renewal path without claiming a natural token-expiry soak or production provider verification.
+- Local Supabase integration passed all 15 scenarios. All 17 migration checksums matched and the embedded database suite now verifies the manifest before applying SQL. The [hosted disposition](DATABASE_AUDIT.md#hosted-migration-disposition) includes fresh read-only catalog evidence and the offline replay.
+- Lint reported zero errors and 28 image warnings. Fixed-size avatars use direct image URLs with explicit dimensions. Some signed media, previews and images with intrinsic layouts still use native elements. The [mobile feed comparison](PERFORMANCE_REPORT.md#phase-4-mobile-feed-comparison) records the LCP and CLS improvements and the INP tradeoff.

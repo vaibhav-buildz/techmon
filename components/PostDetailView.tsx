@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -567,7 +569,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
               <div className="border border-border rounded-xl overflow-hidden">
                 <div className="p-4 border-b border-border bg-gray-50 flex items-center gap-3">
                    {originalPost.profiles?.avatar_url ? (
-                    <img src={originalPost.profiles.avatar_url} alt="" className="w-6 h-6 rounded-full object-cover" />
+                    <Image src={originalPost.profiles.avatar_url} width={24} height={24} unoptimized alt="" className="w-6 h-6 rounded-full object-cover" />
                   ) : (
                     <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-[10px] font-medium text-gray-500">
                       {originalPost.profiles?.name?.charAt(0).toUpperCase() || "?"}

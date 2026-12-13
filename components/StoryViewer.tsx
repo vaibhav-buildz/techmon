@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { X, Bookmark } from "lucide-react";
@@ -248,8 +250,8 @@ export default function StoryViewer({
             className="flex items-center gap-3 hover:opacity-80 transition-opacity"
           >
             {currentGroup.avatar_url ? (
-              <img
-                src={currentGroup.avatar_url}
+              <Image
+                src={currentGroup.avatar_url} width={36} height={36} unoptimized
                 alt={currentGroup.name}
                 className="w-9 h-9 rounded-full object-cover border-2 border-white/80"
               />

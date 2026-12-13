@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import type { User } from "@supabase/supabase-js";
 import { useEffect, useEffectEvent, useState, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -819,7 +821,7 @@ export default function MessagesPage() {
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 border border-border">
                         {convo.otherUser.avatar_url ? (
-                          <img src={convo.otherUser.avatar_url} alt={convo.otherUser.name} className="w-full h-full object-cover" />
+                          <Image src={convo.otherUser.avatar_url} alt={convo.otherUser.name} width={48} height={48} unoptimized className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-500 font-bold">
                             {convo.otherUser.name.charAt(0).toUpperCase()}
@@ -882,7 +884,7 @@ export default function MessagesPage() {
               <Link href={`/profile/${activeConversation.otherUser.username || activeConversation.otherUser.id}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
                 <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 border border-border">
                   {activeConversation.otherUser.avatar_url ? (
-                    <img src={activeConversation.otherUser.avatar_url} alt={activeConversation.otherUser.name} className="w-full h-full object-cover" />
+                    <Image src={activeConversation.otherUser.avatar_url} alt={activeConversation.otherUser.name} width={32} height={32} unoptimized className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-500 font-bold text-xs">
                       {activeConversation.otherUser.name.charAt(0).toUpperCase()}

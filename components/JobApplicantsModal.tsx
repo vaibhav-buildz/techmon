@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -184,7 +186,7 @@ function JobApplicantsModalContent({
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-10 h-10 rounded-full overflow-hidden border border-border shrink-0 bg-surface shadow-2xs">
                             {applicant?.avatar_url ? (
-                              <img src={applicant.avatar_url} alt={applicant.name} className="w-full h-full object-cover" />
+                              <Image src={applicant.avatar_url} width={40} height={40} unoptimized alt={applicant.name} className="w-full h-full object-cover" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center font-mono font-bold text-xs text-heading bg-accent/10">
                                 {applicant?.name?.charAt(0).toUpperCase()}
