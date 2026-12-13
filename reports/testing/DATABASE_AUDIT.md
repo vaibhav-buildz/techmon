@@ -54,3 +54,27 @@ On 13 December 2026, a second isolated PostgreSQL restore recovered the migratio
 The hosted read-only recheck confirmed the existing message reply and deletion fields, story view fields and group membership join timestamp. The visible notifications schema lacked `job_id`. The hosted catalog still showed an empty migration ledger, missing application routines and publication entries, and a public messages bucket. The Auth provisioning trigger was absent from the visible catalog. These differences require baseline and compatibility rehearsal on an isolated hosted copy before adoption. No production migration was applied.
 
 Migration 17 adds a read policy for stories linked from their author's public highlights and an index for story-ID lookups. The disposable stack applied it on top of the original 16 and the Data API verified that anonymous and signed-in visitors cannot read an expired story before it is highlighted. Removing the highlight restores the story's author-only visibility. Hosted rehearsal and index build timing are still open.
+
+## Hosted migration disposition
+
+The read-only hosted catalog was checked against the original 16 migrations and the new highlight migration. The migration history remains empty. A matching name or column provides a starting point for review. Approve an adoption plan only after comparing definitions, grants, constraints, and existing data on an isolated copy.
+
+| Migration order | Area | Hosted evidence and rehearsal requirement |
+| --- | --- | --- |
+| 1 | Bootstrap | The application tables and Auth users already exist, and the catalog shows no application Auth provisioning trigger. Reconcile the existing schema and missing objects before recording any baseline version. |
+| 2 | Profile moderation and archives | The profile has the admin and ban flags. The moderation routines and named archive policy were absent. Verify existing administrator grants and archive visibility before enabling the candidate policy. |
+| 3 | Private message attachments | `deleted` and `reply_to_id` exist and the messages bucket is public. The hosted query found no message rows carrying an attachment reference. Recheck before cutover and verify legacy URLs, sender paths and signed access with synthetic fixtures. |
+| 4, 15, 16 | Group and post counts | Neither application count routine is in the hosted catalog. Rehearse the ordered function replacements and exact visibility of mixed public and private group counts. |
+| 5, 8, 13 | Group privacy, account bans and removal | The named visibility, active-account, join and removal policies were absent. Reconcile group roles and verify nonmember access, existing group ownership, bans and self-removal on the isolated copy. |
+| 6 | Story cleanup | The queue and application cleanup RPC were absent. Rehearse the server-role lease, owner-matched Storage deletion and highlighted-story preservation using synthetic files. |
+| 7 | Application schema | The resumes bucket and profile resume field exist. The hosted trending view, group-post type and notification-comment field were absent. Compare all columns, resume policies and existing notification data before running the DDL. |
+| 9 | Messages, polls and Realtime | The voting RPC and candidate update triggers were absent. Neither messages nor notifications is published. Verify authorized updates, concurrent voting and two-account Realtime delivery after adding the publication entries. |
+| 10 | Media bucket limits | The five visible buckets reported no bucket-specific file size or MIME settings. The groups and projects buckets were absent. Verify existing media and uploader paths before applying ownership and upload restrictions. |
+| 11 | Group and story row compatibility | Hosted already uses `story_views.viewer_id` and retains `viewed_at` and `group_members.joined_at`. Preserve those values and verify any new membership fields against candidate queries. |
+| 12 | Notification binding | Hosted notifications lacked `job_id`, and the event-binding trigger was absent. Verify actor/recipient rules and deduplicated delivery on the isolated copy. |
+| 14 | Message history index | The hosted catalog returned no index on `(conversation_id, created_at)`. Measure the build lock on a representative copy before adding it. |
+| 17 | Highlight visibility | The candidate highlight-read policy was absent. Verify matched author ownership on existing links before allowing expired stories to render from public highlights. |
+
+A fresh network-disabled recovery container repeated the synthetic migration 14 restore and replayed 15, 16 and 17 in order. It recovered the test Auth password hash, post and Storage bytes, and verified the private messages bucket, the group-count function settings, both Realtime publication entries and the new highlight policy. This extends the local SQL replay only. A managed hosted restore remains a release gate.
+
+Read-only hosted aggregates returned zero message Storage objects, zero stored polls, zero group membership roles outside the allowed set, and zero groups without a creator-admin membership. Three story rows were past expiry at the time of the check. Repeat these preflight counts immediately before any authorized cutover. The hosted checks did not run the candidate routines, send messages or delete expired rows.
