@@ -17,7 +17,7 @@ Status applies to the stated expected result and environment. A tested feature h
 | FT-11 | Text and note posts | Create, edit, delete and display content | Routes and modals inspected. Authenticated CRUD and limits unverified. | BLOCKED |
 | FT-12 | Photo and video posts | Upload, render and remove supported media | Storage integration, invalid MIME, size boundaries and cleanup unverified. | BLOCKED |
 | FT-13 | Code snippets | Render a language-specific snippet and copy it | Static inventory only. Rendering and Clipboard API unverified. | BLOCKED |
-| FT-14 | Following and Explore feeds | Display correct sets with stable pagination | Pagination and concurrent insert behavior require a populated synthetic backend. | BLOCKED |
+| FT-14 | Following and Explore feeds | Display correct sets with stable pagination | Disposable Supabase and six browser configurations verified page continuation, tied and missing timestamps, archived-post filtering, a concurrent insert and request retry. | PASS |
 | FT-15 | Likes | Count likes by visible post | SQL post count passed. Toggle races and duplicate requests remain unverified. | PASS |
 | FT-16 | Comments and replies | Create and remove threaded replies and comment reactions | Cascade definition reviewed. Browser, duplicate and count paths unverified. | BLOCKED |
 | FT-17 | Reposts, quotes and sharing | Retain the original post and share to supported destinations | Share modal and reference schema inspected. Real interactions unverified. | BLOCKED |
@@ -81,7 +81,8 @@ The original matrix is a historical snapshot. This ledger combines the previousl
 | FT-07, FT-08 | Real local Auth provisions a profile. A stale browser cache plus an actually revoked refresh token returns to sign-in. Two accounts sign in and switch in one browser, and only the current owner can see each profile's edit control. | Manual onboarding, duplicate usernames, simultaneous multi-tab account switching, and natural JWT expiry. |
 | FT-09, FT-10 | Two account sessions verify saving and viewing profile text. Browser text portfolio create, view, edit and delete passes. | Avatar, resume, project media and cross-account project writes. |
 | FT-11, FT-12, FT-13 | The owner creates, edits and deletes a note through the browser. Another account sees the changes. Storage integration checks uploader ownership and MIME restrictions. | Media rendering, upload boundaries and snippet copy. |
-| FT-14, FT-28 | Source inspection identified single-window feed queries. | Stable application pagination, filters, browser search, hashtags, empty results and concurrent inserts. |
+| FT-14 | Authenticated Following and Explore load bounded pages. The browser regression verifies stable ordering, no duplicate items after a concurrent insert, retry, and Following scope. | Hosted smoke check after release. |
+| FT-28 | Search and hashtag queries and screens were inspected. | Browser search, hashtags, empty results and result ordering. |
 | FT-15, FT-16 | The visitor reacts and comments on a note through the browser. The owner sees the persisted comment. | Unlike persistence, duplicate requests and threaded reply lifecycle. |
 | FT-17, FT-18 | The browser saves and removes a bookmark, and the local API verifies saved collection isolation. | Repost, quote and share workflows, and custom collection management. |
 | FT-19 | Two accounts verify follow persistence across reload and unfollow. | Duplicate concurrent attempts and notification delivery. |

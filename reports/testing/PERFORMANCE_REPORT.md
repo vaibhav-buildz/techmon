@@ -52,3 +52,7 @@ An authenticated SQL transaction separately measured three query plans. The 25-r
 On 13 December, the mixed-visibility fixture reproduced PostgreSQL error `57014` after Docker restarted and the integration tests ran alongside three browser workers. Migration 16 keeps the visible group lookup and the per-group membership count separate and disables JIT only inside the count function. It uses the caller's row-level security for both lookups. The earlier 6.3 ms figure describes the warm PostgREST run on migration 15.
 
 The 200-ID authorization fixture passed three targeted reruns with the browser suite active, then passed again in the full 14-scenario integration suite. The targeted Node test durations were 1.00, 2.05 and 1.76 seconds, including fixture writes and queries from two accounts. These timings are distinct from the warm single-request measurements above.
+
+## Stable feed cursor
+
+Following and Explore request up to 25 rows and display at most 24 per page. On 13 December 2026, a rollback-only fixture of 2,400 synthetic posts with 25% archived rows, repeated timestamps and some missing timestamps exercised the new query shape under the authenticated role. The first page took 1.021 ms with 41 shared buffers. The next page took 0.478 ms with 36 shared buffers. Both used a sequential scan and top-N sort. These are individual database executions. Browser request timings and plans at production volumes remain open.

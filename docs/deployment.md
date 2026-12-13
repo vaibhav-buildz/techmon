@@ -2,7 +2,7 @@
 
 ## Source integration and production releases
 
-Vercel Git deployments from `master` are disabled in `vercel.json` while the release gates are open. The retiring `testing/production-readiness` branch also has an explicit rule so the guard can be checked before merging. GitHub Actions runs verification with read-only repository permissions and a disposable Supabase instance. Production migration and promotion are separate operations in the release runbook below. [Vercel Git deployment configuration](https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled)
+Vercel Git deployments from `master` are disabled in `vercel.json` while the release gates are open. The rule was verified before and after merging PR #1. GitHub Actions runs verification with read-only repository permissions and a disposable Supabase instance. Production migration and promotion are separate operations in the release runbook below. [Vercel Git deployment configuration](https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled)
 
 TechMon runs on Vercel with Supabase Auth, Postgres, Storage, and Realtime. The [public demo](https://techmon-beta.vercel.app/) shows the current production release. The [release-readiness report](../reports/testing/RELEASE_READINESS_REPORT.md) records gates for the remediation candidate.
 

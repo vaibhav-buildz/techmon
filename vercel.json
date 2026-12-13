@@ -1,8 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
-      "master": false,
-      "testing/production-readiness": false
+      "master": false
     }
   },
   "crons": [
