@@ -76,6 +76,7 @@ export default function AdminPage() {
   const [rf, setRf] = useState<ReportFilter>("pending");
   const lastRf = useRef<ReportFilter>("pending");
   const [reportBusy, setReportBusy] = useState("");
+  const [reportError, setReportError] = useState("");
 
   /* ═══════════════════════════════════════════
      AUTH — runs once
@@ -243,8 +244,14 @@ export default function AdminPage() {
 
   const dismissReport = async (id: string) => {
     setReportBusy(id);
-    await supabase.from("reports").update({ status: "dismissed" }).eq("id", id);
-    setReports(p => p.filter(r => r.id !== id));
+    setReportError("");
+    const { error } = await supabase.from("reports").update({ status: "dismissed" })
+      .eq("id", id).eq("status", "pending").select("id").single();
+    if (error) {
+      setReportError("Could not dismiss the report. Refresh or try again.");
+    } else {
+      setReports(p => p.filter(r => r.id !== id));
+    }
     setReportBusy("");
   };
 
@@ -556,10 +563,11 @@ export default function AdminPage() {
                   <span className="ml-auto text-[11px] font-mono text-muted">{reports.length} {rf}</span>
                 </div>
 
+                {reportError && <p role="alert" className="text-sm text-red-700">{reportError}</p>}
                 {reports.length === 0 ? <Empty msg={`No ${rf} reports`} /> : (
                   <div className="space-y-2">
                     {reports.map(r => (
-                      <div key={r.id} className="bg-surface border border-border p-4 flex gap-4 items-start shadow-editorial hover:border-heading/30 transition-colors">
+                      <article key={r.id} aria-label={`Report #${r.id.slice(0, 8)}`} className="bg-surface border border-border p-4 flex gap-4 items-start shadow-editorial hover:border-heading/30 transition-colors">
                         <div className="flex-1 min-w-0 space-y-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-[10px] font-mono font-bold text-red-600 flex items-center gap-1">
@@ -584,7 +592,7 @@ export default function AdminPage() {
                             <Btn onClick={() => nukeReport(r)} disabled={reportBusy === r.id} variant="red" loading={reportBusy === r.id} label={r.target_type === "user" ? "Ban User" : "Delete"} icon={r.target_type === "user" ? Ban : Trash2} />
                           </div>
                         )}
-                      </div>
+                      </article>
                     ))}
                   </div>
                 )}

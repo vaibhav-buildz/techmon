@@ -97,6 +97,7 @@ export default function MessagesPage() {
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<{ conversationId: string; message: string } | null>(null);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -477,6 +478,42 @@ export default function MessagesPage() {
     if (!content && !currentMediaFile && !currentMediaType) return;
 
     setIsSending(true);
+    setSendError(null);
+
+    let uploadedMediaUrl = customPayload?.media_url || null;
+
+    // Handle File Uploads for image, video, document, audio
+    if (currentMediaFile && !uploadedMediaUrl) {
+      let fileExt = "bin";
+      if (currentMediaType === "video") fileExt = "mp4";
+      else if (currentMediaType === "image") fileExt = "jpg";
+      else if (currentMediaType === "audio") fileExt = "webm";
+      else if (currentMediaType === "document" && docName) {
+        const extension = docName.split(".").pop();
+        fileExt = extension && /^[a-z0-9]{1,12}$/i.test(extension) ? extension : "bin";
+      }
+
+      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
+      const filePath = `${currentUser.id}/${fileName}`;
+
+      let contentType = currentMediaFile.type || "application/octet-stream";
+      if (currentMediaType === "video" && !currentMediaFile.type) contentType = "video/mp4";
+      if (currentMediaType === "image" && !currentMediaFile.type) contentType = "image/jpeg";
+      if (currentMediaType === "audio" && !currentMediaFile.type) contentType = "audio/webm";
+
+      const { error: uploadError } = await supabase.storage
+        .from("messages")
+        .upload(filePath, currentMediaFile, { contentType });
+
+      if (uploadError) {
+        console.error("Storage upload error:", uploadError);
+        setSendError({ conversationId: activeConversationId, message: "Attachment upload failed. Try sending it again." });
+        setIsSending(false);
+        return;
+      }
+      uploadedMediaUrl = filePath;
+    }
+
     setNewMessage("");
 
     const tempId = `temp-${Date.now()}`;
@@ -521,38 +558,6 @@ export default function MessagesPage() {
       return updated;
     });
 
-    let uploadedMediaUrl = customPayload?.media_url || null;
-
-    // Handle File Uploads for image, video, document, audio
-    if (currentMediaFile && !uploadedMediaUrl) {
-      let fileExt = "bin";
-      if (currentMediaType === "video") fileExt = "mp4";
-      else if (currentMediaType === "image") fileExt = "jpg";
-      else if (currentMediaType === "audio") fileExt = "webm";
-      else if (currentMediaType === "document" && docName) {
-        const extension = docName.split(".").pop();
-        fileExt = extension && /^[a-z0-9]{1,12}$/i.test(extension) ? extension : "bin";
-      }
-
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
-      const filePath = `${currentUser.id}/${fileName}`;
-      
-      let contentType = currentMediaFile.type || "application/octet-stream";
-      if (currentMediaType === "video" && !currentMediaFile.type) contentType = "video/mp4";
-      if (currentMediaType === "image" && !currentMediaFile.type) contentType = "image/jpeg";
-      if (currentMediaType === "audio" && !currentMediaFile.type) contentType = "audio/webm";
-
-      const { error: uploadError } = await supabase.storage
-        .from("messages")
-        .upload(filePath, currentMediaFile, { contentType });
-        
-      if (!uploadError) {
-        uploadedMediaUrl = filePath;
-      } else {
-        console.error("Storage upload error:", uploadError);
-      }
-    }
-
     // Insert Message Row
     const { error, data } = await supabase
       .from("messages")
@@ -570,6 +575,7 @@ export default function MessagesPage() {
     if (error) {
       console.error("Failed to send message", error);
       setMessages(prev => prev.filter(m => m.id !== tempId));
+      setSendError({ conversationId: activeConversationId, message: "The message could not be sent." });
     } else if (data) {
       setMessages(prev => prev.map(m => m.id === tempId ? data as Message : m));
     }
@@ -1080,6 +1086,9 @@ export default function MessagesPage() {
 
             {/* Message Input & Attachment Menu */}
             <div className="p-4 bg-surface border-t border-border shrink-0 pb-safe">
+              {sendError?.conversationId === activeConversationId && (
+                <p role="alert" className="mb-2 text-sm text-red-700">{sendError.message}</p>
+              )}
               {/* Active Reply Preview Bar */}
               {replyingTo && (
                 <div className="mb-3 p-2.5 bg-gray-100 border-l-4 border-[#DC2626] rounded-r-xl flex items-center justify-between animate-in fade-in slide-in-from-bottom-1">
@@ -1129,6 +1138,7 @@ export default function MessagesPage() {
                   </div>
                   <button
                     onClick={cancelMedia}
+                    disabled={isSending}
                     className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center shadow hover:bg-red-600 z-10"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1247,6 +1257,7 @@ export default function MessagesPage() {
                     <button
                       type="button"
                       onClick={() => setShowAttachmentMenu(!showAttachmentMenu)}
+                      disabled={isSending}
                       className={`p-2.5 rounded-full transition-colors shrink-0 ${
                         showAttachmentMenu ? 'bg-gray-200 text-heading' : 'text-gray-500 hover:text-heading hover:bg-gray-100'
                       }`}
@@ -1275,6 +1286,7 @@ export default function MessagesPage() {
                       type="text"
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
+                      disabled={isSending}
                       placeholder={replyingTo ? "Type your reply..." : "Type a message..."}
                       className="flex-1 bg-gray-100 border-none rounded-full px-5 py-2.5 text-sm text-heading focus:outline-none focus:ring-2 focus:ring-accent/50"
                     />

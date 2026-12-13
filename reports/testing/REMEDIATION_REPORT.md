@@ -20,20 +20,22 @@ Phase 3 converted the six first-party SVG logos to Next.js Image with explicit d
 
 The mobile Create control now displays the same Post, Note and Story choices as the desktop control. The note workflow verifies mobile and desktop creation, reactions, comments, bookmarks, editing, archiving, restoration and deletion.
 
+The attachment and moderation cases deliberately interrupt a local service request. Attachment sends preserve the draft after failed uploads and only proceed after Storage confirms success. Admins can retry failed dismissals because pending reports remain visible until the status update is confirmed.
+
 | Location | Reason |
 | --- | --- |
-| `app/admin/page.tsx:429` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `app/admin/page.tsx:510` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `app/admin/page.tsx:519` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
+| `app/admin/page.tsx:436` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `app/admin/page.tsx:517` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `app/admin/page.tsx:526` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/groups/[id]/page.tsx:445` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/groups/[id]/page.tsx:630` | Preview uses a browser-generated object URL and stays local. |
 | `app/groups/[id]/page.tsx:705` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/groups/[id]/page.tsx:750` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/groups/[id]/page.tsx:779` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/groups/page.tsx:308` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
-| `app/messages/page.tsx:816` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `app/messages/page.tsx:879` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
-| `app/messages/page.tsx:1114` | Preview uses a browser-generated object URL and stays local. |
+| `app/messages/page.tsx:822` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `app/messages/page.tsx:885` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+| `app/messages/page.tsx:1123` | Preview uses a browser-generated object URL and stays local. |
 | `app/profile/[username]/page.tsx:692` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `app/profile/[username]/page.tsx:962` | User media uses runtime URLs and unknown dimensions with the existing responsive layout. |
 | `app/profile/[username]/page.tsx:1159` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |

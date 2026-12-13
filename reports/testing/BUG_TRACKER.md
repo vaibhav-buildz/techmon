@@ -4,6 +4,11 @@ Phase 3 added real browser regressions for local Auth callback and recovery, pro
 
 The local load fixture exposed a group count timeout with 100 visible groups. The candidate now resolves visible group IDs before aggregating membership. The [performance report](PERFORMANCE_REPORT.md#phase-3-local-api-and-browser-measurements) records the before-and-after outcome, and INT-14 verifies the group privacy boundaries through PostgREST.
 
+| Phase 3 issue | Candidate remediation |
+| --- | --- |
+| Attachment failure could submit a message without its selected file. | Upload now succeeds before the message is inserted. A failed upload shows an alert and keeps the draft and file available for retry. |
+| Failed report dismissals disappeared from the queue. | The admin UI removes a pending report only after PostgREST confirms the persisted dismissal. A failed request keeps the report visible and shows an alert. |
+
 Priority ranges from P0 (critical) to P3 (low). Candidate fixes are verified in the listed local environment. The production deployment was unchanged.
 
 | ID | Priority | Finding and root cause | Fix or release gap | Status |

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { signIn, test as accountTest } from "./fixtures";
 
 test("a direct message reaches the recipient live and is marked read", async ({ page: senderPage, browser, baseURL, viewport, hasTouch }) => {
   const serviceKey = process.env.TECHMON_TEST_SERVICE_KEY;
@@ -74,6 +75,74 @@ test("a direct message reaches the recipient live and is marked read", async ({ 
     for (const id of users) {
       const { error } = await admin.auth.admin.deleteUser(id);
       if (error) throw error;
+    }
+  }
+});
+
+accountTest("an attachment upload can be retried and removed from the conversation", async ({
+  page, browser, baseURL, viewport, hasTouch, accounts,
+}) => {
+  accountTest.setTimeout(60_000);
+  const { owner, visitor, admin } = accounts;
+  const recipientContext = await browser.newContext({ baseURL, viewport, hasTouch });
+  let mediaPath: string | null = null;
+  try {
+    const recipient = await recipientContext.newPage();
+    await Promise.all([signIn(page, owner), signIn(recipient, visitor)]);
+    await page.goto(`/profile/${visitor.username}`);
+    await page.getByRole("button", { name: "Message", exact: true }).click();
+    await expect(page).toHaveURL(/\/messages\?conversation=/);
+    const conversation = new URL(page.url()).searchParams.get("conversation");
+    const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlLgAAAAASUVORK5CYII=", "base64");
+    await page.locator('input[type="file"][accept="image/*,video/*"]').setInputFiles({
+      name: "synthetic.png", mimeType: "image/png", buffer: image,
+    });
+    await expect(page.getByRole("img", { name: "Preview", exact: true })).toBeVisible();
+    const composer = page.getByPlaceholder("Type a message...");
+    await composer.fill("Local attachment fixture");
+    const upload = `http://127.0.0.1:41421/storage/v1/object/messages/${owner.id}/*`;
+    await page.route(upload, (route) => route.abort("connectionfailed"));
+    const send = page.getByRole("button", { name: "Send message", exact: true });
+    const uploadError = page.getByRole("alert").filter({ hasText: "Attachment upload failed. Try sending it again." });
+    await send.click();
+    await expect(uploadError).toBeVisible();
+    await expect(composer).toHaveValue("Local attachment fixture");
+    await expect(page.getByRole("img", { name: "Preview", exact: true })).toBeVisible();
+    const failed = await admin.from("messages").select("id").eq("conversation_id", conversation);
+    if (failed.error) throw failed.error;
+    expect(failed.data).toEqual([]);
+
+    await page.unroute(upload);
+    await send.click();
+    await expect(uploadError).toHaveCount(0);
+    await expect.poll(async () => {
+      const row = await admin.from("messages").select("media_url").eq("conversation_id", conversation).maybeSingle();
+      if (row.error) throw row.error;
+      mediaPath = row.data?.media_url ?? null;
+      return mediaPath;
+    }).toMatch(new RegExp(`^${owner.id}/`));
+    await recipient.goto(page.url());
+    const received = recipient.getByRole("img", { name: "Attachment", exact: true });
+    await expect(received).toBeVisible();
+    await expect.poll(() => received.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.getByTitle("Message options", { exact: true }).click();
+    await page.getByRole("button", { name: "Unsend for everyone" }).click();
+    await expect(page.getByText("This message was unsent", { exact: true }).last()).toBeVisible();
+    await recipient.reload();
+    await expect(recipient.getByText("This message was unsent", { exact: true }).last()).toBeVisible();
+    await expect(received).toHaveCount(0);
+    await expect.poll(async () => {
+      const stored = await admin.storage.from("messages").list(owner.id);
+      if (stored.error) throw stored.error;
+      return stored.data;
+    }).toEqual([]);
+  } finally {
+    await recipientContext.close();
+    if (mediaPath) {
+      const removed = await admin.storage.from("messages").remove([mediaPath]);
+      if (removed.error) throw removed.error;
     }
   }
 });

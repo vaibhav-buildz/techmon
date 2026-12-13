@@ -173,25 +173,32 @@ test("a stale browser session with a revoked refresh token returns to sign-in", 
     await page.locator("form").getByRole("button", { name: "Sign In" }).click();
     await expect(page).toHaveURL(/\/profile\/expired-/);
 
-    const accessToken = await page.evaluate(() => {
+    const session = await page.evaluate(() => {
       const key = Object.keys(localStorage).find((name) => name.startsWith("sb-") && name.endsWith("-auth-token"));
       const stored = key && localStorage.getItem(key);
       if (!key || !stored) throw new Error("Browser session missing");
-      const session = JSON.parse(stored);
-      // Move the browser's expiry forward without waiting for the signed JWT to age.
-      localStorage.setItem(key, JSON.stringify({ ...session, expires_at: 1 }));
-      return session.access_token as string;
+      const { access_token, refresh_token } = JSON.parse(stored);
+      return { key, accessToken: access_token as string, refreshToken: refresh_token as string };
     });
-    const revoked = await admin.auth.admin.signOut(accessToken, "global");
+    const revoked = await admin.auth.admin.signOut(session.accessToken, "global");
     if (revoked.error) throw revoked.error;
 
-    const refresh = page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return url.origin === localApi && url.pathname === "/auth/v1/token" &&
-        url.searchParams.get("grant_type") === "refresh_token";
+    const anonKey = process.env.TECHMON_TEST_ANON_KEY;
+    if (!anonKey) throw new Error("Missing local TechMon anonymous key");
+    const refresh = await page.request.post(`${localApi}/auth/v1/token?grant_type=refresh_token`, {
+      headers: { apikey: anonKey },
+      data: { refresh_token: session.refreshToken },
     });
+    expect(refresh.status()).toBeGreaterThanOrEqual(400);
+    expect(refresh.status()).toBeLessThan(500);
+    await page.addInitScript((key) => {
+      if (location.pathname !== "/profile/edit") return;
+      const stored = localStorage.getItem(key);
+      if (!stored) return;
+      // Expire the cached session just before the protected page initializes the Auth client.
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(stored), expires_at: 1 }));
+    }, session.key);
     await page.goto("/profile/edit");
-    expect((await refresh).ok()).toBe(false);
     await expect(page).toHaveURL(/\/login$/);
   } finally {
     const result = await admin.auth.admin.deleteUser(account.user.id);

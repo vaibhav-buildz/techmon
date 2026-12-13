@@ -66,10 +66,12 @@ The disposable database applied migration `20261212164021` and the resulting B-t
 | Check | Unique scenarios or case IDs | Executions | Result |
 | --- | ---: | ---: | --- |
 | Public Playwright | 8 | 48 | Passed on three browsers and two viewport sizes against an unused, intercepted synthetic API origin. |
-| Authenticated Playwright | 13 | 78 | Passed across the same configurations, including note lifecycle and public/private group workflows. |
+| Authenticated Playwright | 16 | 96 | Passed across the same configurations, including note, group, job application, attachment retry and moderation workflows. |
 | Actual local Supabase integrations | 14 | 14 | Passed, including mixed public/private group counts and private Realtime subscription isolation with a control message. |
 | Node tests | 6 | 6 | Passed. |
 | Embedded PostgreSQL | 19 | 19 | Passed across three SQL groups. |
 | Canonical production public smoke | 5 | 5 | Passed. |
 
 The latest figures replace their earlier Phase 3 equivalents. Production build and TypeScript passed. npm audit reported zero findings. Lint reported zero errors and 48 warnings, with each warning mapped to a current source location. All 15 migration checksum entries matched. Real Auth sign-in and a Storage HTTP download passed against the separate restored database through migration 14. Migration 15 passed on the source test stack. Production still serves `f364650`.
+
+An earlier Linux WebKit-mobile run timed out while waiting for a specific browser refresh request. The stale-session test now verifies the revoked token directly against local Auth and checks browser redirection after expiring the cached session immediately before initialization.
