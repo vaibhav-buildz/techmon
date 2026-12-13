@@ -1,8 +1,10 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 export default function SignupPage() {
@@ -13,6 +15,7 @@ export default function SignupPage() {
   const [gitHubLoading, setGitHubLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
 
   // Reset loading states on mount, pageshow (BFCache restore), window focus, or visibilitychange
   useEffect(() => {
@@ -65,8 +68,8 @@ export default function SignupPage() {
         }
       });
       if (error) throw error;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
       setGoogleLoading(false);
     }
   };
@@ -82,25 +85,32 @@ export default function SignupPage() {
         }
       });
       if (error) throw error;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
       setGitHubLoading(false);
     }
   };
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setConfirmationRequired(false);
     setLoading(true);
     setError(null);
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       });
       if (error) throw error;
-      router.push("/onboarding");
-    } catch (err: any) {
-      setError(err.message);
+      if (data.session) {
+        router.push("/onboarding");
+      } else {
+        setPassword("");
+        setConfirmationRequired(true);
+      }
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -112,7 +122,7 @@ export default function SignupPage() {
         <div className="bg-surface border border-border rounded-none p-8 md:p-10 space-y-8 shadow-xs">
           <div className="text-left space-y-3">
             <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-8 h-8" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-8 h-8" />
               <span className="text-2xl font-heading font-bold tracking-tight text-heading group-hover:text-accent transition-colors">
                 Techmon
               </span>
@@ -174,11 +184,13 @@ export default function SignupPage() {
 
             <form onSubmit={handleEmailSignUp} className="space-y-5">
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
+                <label htmlFor="signup-email" className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
                   Email
                 </label>
                 <input
+                  id="signup-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -187,11 +199,13 @@ export default function SignupPage() {
                 />
               </div>
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
+                <label htmlFor="signup-password" className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
                   Password
                 </label>
                 <input
+                  id="signup-password"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -200,8 +214,14 @@ export default function SignupPage() {
                 />
               </div>
 
+              {confirmationRequired && (
+                <p role="status" className="text-sm text-heading border border-border p-3">
+                  Check your inbox for a confirmation link before signing in.
+                </p>
+              )}
+
               {error && (
-                <div className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
+                <div role="alert" className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
                   {error}
                 </div>
               )}

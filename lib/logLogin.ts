@@ -85,7 +85,7 @@ export function clearLoginSession(userId?: string) {
 }
 
 function isSessionContinuation(
-  recentLogins: any[],
+  recentLogins: { os: string | null; device: string | null; ip_address: string | null; user_agent: string | null; city: string | null; country: string | null }[],
   current: { ip: string; os: string; device: string; browser: string; ua: string; city: string; country: string }
 ): boolean {
   if (!recentLogins || recentLogins.length === 0) return false;

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { JobApplication } from "@/lib/types";
-import { X, Users, Calendar, ArrowRight, MessageSquare, Loader2 } from "lucide-react";
+import { X, Users, ArrowRight, MessageSquare } from "lucide-react";
 
 type Props = {
   isOpen: boolean;
@@ -13,7 +13,11 @@ type Props = {
   jobTitle?: string;
 };
 
-export default function JobApplicantsModal({
+export default function JobApplicantsModal(props: Props) {
+  return props.isOpen ? <JobApplicantsModalContent {...props} /> : null;
+}
+
+function JobApplicantsModalContent({
   isOpen,
   onClose,
   jobId,
@@ -23,13 +27,9 @@ export default function JobApplicantsModal({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchApplicants = useCallback(async () => {
-    if (!jobId) return;
-    try {
-      setLoading(true);
-      setError(null);
-
-      // 1. Fetch from job_applications table
+  const fetchApplicants = useCallback(async (): Promise<JobApplication[]> => {
+    if (!jobId) return [];
+    // 1. Fetch from job_applications table
       const { data: appsData, error: appsError } = await supabase
         .from("job_applications")
         .select("*")
@@ -39,8 +39,7 @@ export default function JobApplicantsModal({
       if (appsError) throw appsError;
 
       if (!appsData || appsData.length === 0) {
-        setApplications([]);
-        return;
+        return [];
       }
 
       const applicantIds = Array.from(new Set(appsData.map((a) => a.applicant_id)));
@@ -68,20 +67,21 @@ export default function JobApplicantsModal({
         };
       });
 
-      setApplications(enrichedApplications);
-    } catch (err: any) {
-      console.error("[JobApplicantsModal] Fetch error:", err);
-      setError(err.message || "Failed to load applicants.");
-    } finally {
-      setLoading(false);
-    }
+      return enrichedApplications;
   }, [jobId]);
 
   useEffect(() => {
-    if (isOpen && jobId) {
-      fetchApplicants();
-    }
-  }, [isOpen, jobId, fetchApplicants]);
+    if (!isOpen) return;
+    let active = true;
+    void fetchApplicants().then((rows) => {
+      if (active) setApplications(rows);
+    }).catch(() => {
+        if (active) setError("Failed to load applicants.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [isOpen, fetchApplicants]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

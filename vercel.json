@@ -1,4 +1,10 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "master": false,
+      "testing/production-readiness": false
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/cleanup-stories",

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState } from "react";
 import { X, Check, Plus, AlertCircle } from "lucide-react";
 import { 
   SavedAccount, 
@@ -14,17 +15,15 @@ type Props = {
   currentUserId: string | null;
 };
 
-export default function SwitchAccountModal({ isOpen, onClose, currentUserId }: Props) {
-  const [accounts, setAccounts] = useState<SavedAccount[]>([]);
+export default function SwitchAccountModal(props: Props) {
+  return props.isOpen ? <SwitchAccountContent {...props} /> : null;
+}
+
+function SwitchAccountContent({ isOpen, onClose, currentUserId }: Props) {
+  const [accounts, setAccounts] = useState<SavedAccount[]>(getSavedAccounts);
   const [error, setError] = useState<string | null>(null);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      setAccounts(getSavedAccounts());
-      setError(null);
-    }
-  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -35,9 +34,9 @@ export default function SwitchAccountModal({ isOpen, onClose, currentUserId }: P
     try {
       const account = await switchToAccount(userId);
       // Force reload/redirect to the profile page of the switched user
-      window.location.href = `/profile/${(account as any).username || account.user_id}`;
-    } catch (err: any) {
-      setError(err.message || "Failed to switch accounts.");
+      window.location.assign(new URL(`/profile/${account.username || account.user_id}`, window.location.origin));
+    } catch (err) {
+      setError(getErrorMessage(err) || "Failed to switch accounts.");
       // Refresh list as the failed account might have been removed
       setAccounts(getSavedAccounts());
     } finally {
@@ -131,7 +130,7 @@ export default function SwitchAccountModal({ isOpen, onClose, currentUserId }: P
           <button
             onClick={() => {
               onClose();
-              window.location.href = "/login";
+              window.location.assign(new URL("/login", window.location.origin));
             }}
             className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-accent text-white font-medium rounded-xl text-sm hover:bg-accent/90 transition-colors shadow-sm"
           >

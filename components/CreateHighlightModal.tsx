@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect, useCallback } from "react";
 import { X, Check, Sparkles, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -20,7 +21,11 @@ type Props = {
   preSelectedStoryId?: string;
 };
 
-export default function CreateHighlightModal({
+export default function CreateHighlightModal(props: Props) {
+  return props.isOpen ? <CreateHighlightModalContent {...props} /> : null;
+}
+
+function CreateHighlightModalContent({
   isOpen,
   onClose,
   userId,
@@ -29,46 +34,35 @@ export default function CreateHighlightModal({
 }: Props) {
   const [title, setTitle] = useState("");
   const [stories, setStories] = useState<StoryItem[]>([]);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState(() => new Set(preSelectedStoryId ? [preSelectedStoryId] : []));
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Fetch all of the user's stories (no expiry filter — highlights preserve expired stories)
-  const fetchStories = useCallback(async () => {
-    try {
-      setLoading(true);
-      const { data, error: fetchError } = await supabase
+  const fetchStories = useCallback(async (): Promise<StoryItem[]> => {
+    const { data, error: fetchError } = await supabase
         .from("stories")
         .select("id, media_url, media_type, created_at, expires_at")
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
 
       if (fetchError) throw fetchError;
-      setStories(data || []);
-    } catch (err) {
-      console.error("[CreateHighlightModal] Error fetching stories:", err);
-      setError("Failed to load stories.");
-    } finally {
-      setLoading(false);
-    }
+      return data || [];
   }, [userId]);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchStories();
-      setTitle("");
-      setError(null);
-      setSubmitting(false);
-
-      // Pre-select a story if provided
-      if (preSelectedStoryId) {
-        setSelectedIds(new Set([preSelectedStoryId]));
-      } else {
-        setSelectedIds(new Set());
-      }
-    }
-  }, [isOpen, fetchStories, preSelectedStoryId]);
+    if (!isOpen) return;
+    let active = true;
+    void fetchStories().then((rows) => {
+      if (active) setStories(rows);
+    }).catch(() => {
+        if (active) setError("Failed to load stories.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [isOpen, fetchStories]);
 
   if (!isOpen) return null;
 
@@ -131,9 +125,9 @@ export default function CreateHighlightModal({
       if (linksError) throw linksError;
 
       onCreated();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[CreateHighlightModal] Error creating highlight:", err);
-      setError(err.message || "Failed to create highlight.");
+      setError(getErrorMessage(err) || "Failed to create highlight.");
     } finally {
       setSubmitting(false);
     }

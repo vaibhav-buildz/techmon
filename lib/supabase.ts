@@ -9,4 +9,8 @@ if (typeof window !== "undefined" && (!process.env.NEXT_PUBLIC_SUPABASE_URL || !
   );
 }
 
+// Supabase consumes the implicit callback fragment while its client initializes.
+export const receivedRecoveryRedirect = typeof window !== "undefined" &&
+  new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);

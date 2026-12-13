@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState, useEffect, useEffectEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { X, CheckCircle2, AlertTriangle } from "lucide-react";
 
@@ -46,9 +47,11 @@ export default function ReportModal({
     onClose();
   };
 
+  const closeOnEscape = useEffectEvent(handleClose);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key === "Escape") closeOnEscape();
     };
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown);
@@ -92,9 +95,9 @@ export default function ReportModal({
       if (insertError) throw insertError;
 
       setSubmitted(true);
-    } catch (err: any) {
+    } catch (err) {
       console.error("[ReportModal] Error submitting report:", err);
-      setError(err.message || "Failed to submit report. Please try again.");
+      setError(getErrorMessage(err) || "Failed to submit report. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -141,7 +144,7 @@ export default function ReportModal({
               Thanks for reporting
             </h3>
             <p className="text-xs text-body max-w-xs leading-relaxed font-sans mx-auto">
-              We'll review this and take action if needed. Thank you for helping keep Techmon safe.
+              We&apos;ll review this and take action if needed. Thank you for helping keep Techmon safe.
             </p>
             <button
               onClick={handleClose}
@@ -158,7 +161,7 @@ export default function ReportModal({
                   Why are you reporting this {getTargetTypeName().toLowerCase()}?
                 </h3>
                 <p className="text-xs text-muted font-sans">
-                  Your report is anonymous, except if you're reporting an intellectual property infringement.
+                  Your report is anonymous, except if you&apos;re reporting an intellectual property infringement.
                 </p>
               </div>
 

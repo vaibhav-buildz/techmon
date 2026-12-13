@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Plus, MoreHorizontal, Trash2, Sparkles, X } from "lucide-react";
+import { Plus, MoreHorizontal, Trash2, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import StoryViewer, { Story, StoryGroup } from "./StoryViewer";
 import CreateHighlightModal from "./CreateHighlightModal";
@@ -27,7 +27,6 @@ export default function HighlightsRow({
   profileId,
   isOwner,
   currentUserId,
-  profileName,
   profileAvatarUrl,
 }: Props) {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
@@ -43,8 +42,7 @@ export default function HighlightsRow({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const fetchHighlights = useCallback(async () => {
-    try {
-      // 1. Fetch highlights for this profile
+    // 1. Fetch highlights for this profile
       const { data: highlightsData, error: highlightsError } = await supabase
         .from("highlights")
         .select("*")
@@ -54,8 +52,7 @@ export default function HighlightsRow({
       if (highlightsError) throw highlightsError;
 
       if (!highlightsData || highlightsData.length === 0) {
-        setHighlights([]);
-        return;
+        return [];
       }
 
       // 2. Fetch linked story IDs via highlight_stories
@@ -104,17 +101,22 @@ export default function HighlightsRow({
         };
       });
 
-      setHighlights(merged);
-    } catch (err) {
-      console.error("[HighlightsRow] Error fetching highlights:", err);
-    } finally {
-      setLoading(false);
-    }
+      return merged;
   }, [profileId]);
 
+  const [refreshVersion, setRefreshVersion] = useState(0);
+
   useEffect(() => {
-    fetchHighlights();
-  }, [fetchHighlights]);
+    let active = true;
+    void fetchHighlights().then((rows) => {
+      if (active) setHighlights(rows);
+    }).catch((error: unknown) => {
+      if (active) console.error("Error fetching highlights", error);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [refreshVersion, fetchHighlights]);
 
   const handleOpenViewer = (highlight: Highlight) => {
     if (highlight.stories.length === 0) return;
@@ -286,7 +288,7 @@ export default function HighlightsRow({
           userId={currentUserId}
           onCreated={() => {
             setCreateModalOpen(false);
-            fetchHighlights();
+            setRefreshVersion(version => version + 1);
           }}
         />
       )}

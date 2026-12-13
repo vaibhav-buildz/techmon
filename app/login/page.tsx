@@ -1,8 +1,11 @@
 "use client";
 
+import { checkAccountAccess } from "@/lib/accountAccess";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { addAccount } from "@/lib/accountManager";
 
@@ -66,8 +69,8 @@ export default function LoginPage() {
         }
       });
       if (error) throw error;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
       setGoogleLoading(false);
     }
   };
@@ -83,8 +86,8 @@ export default function LoginPage() {
         }
       });
       if (error) throw error;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
       setGitHubLoading(false);
     }
   };
@@ -101,6 +104,10 @@ export default function LoginPage() {
       if (error) throw error;
 
       if (data.session) {
+        if (!(await checkAccountAccess(data.session.user.id))) {
+          setError("This account is restricted.");
+          return;
+        }
         const { data: profile } = await supabase
           .from("profiles")
           .select("name, avatar_url, username")
@@ -114,8 +121,8 @@ export default function LoginPage() {
           router.push("/onboarding");
         }
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -127,7 +134,7 @@ export default function LoginPage() {
         <div className="bg-surface border border-border rounded-none p-8 md:p-10 space-y-8 shadow-xs">
           <div className="text-left space-y-3">
             <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-8 h-8" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-8 h-8" />
               <span className="text-2xl font-heading font-bold tracking-tight text-heading group-hover:text-accent transition-colors">
                 Techmon
               </span>
@@ -189,11 +196,13 @@ export default function LoginPage() {
 
             <form onSubmit={handleEmailSignIn} className="space-y-5">
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
+                <label htmlFor="login-email" className="block font-mono text-xs uppercase tracking-wider text-heading mb-1.5">
                   Email
                 </label>
                 <input
+                  id="login-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -203,7 +212,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block font-mono text-xs uppercase tracking-wider text-heading">
+                  <label htmlFor="login-password" className="block font-mono text-xs uppercase tracking-wider text-heading">
                     Password
                   </label>
                   <Link href="/forgot-password" className="font-mono text-xs text-accent hover:underline">
@@ -211,7 +220,9 @@ export default function LoginPage() {
                   </Link>
                 </div>
                 <input
+                  id="login-password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -221,7 +232,7 @@ export default function LoginPage() {
               </div>
 
               {error && (
-                <div className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
+                <div role="alert" className="font-mono text-xs text-red-600 bg-red-50 p-3 border border-red-200 rounded-none">
                   {error}
                 </div>
               )}
@@ -236,7 +247,7 @@ export default function LoginPage() {
             </form>
 
             <p className="text-center font-sans text-sm text-muted pt-2">
-              Don't have an account?{" "}
+              Don&apos;t have an account?{" "}
               <Link href="/signup" className="text-accent hover:underline font-semibold">
                 Sign up
               </Link>

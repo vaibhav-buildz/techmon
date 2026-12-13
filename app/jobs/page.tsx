@@ -1,28 +1,15 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+
 import { supabase } from "@/lib/supabase";
 import { JobListing } from "@/lib/types";
 import JobListingModal from "@/components/JobListingModal";
 import JobDetailModal from "@/components/JobDetailModal";
 import JobApplicantsModal from "@/components/JobApplicantsModal";
-import {
-  Briefcase,
-  Plus,
-  Search,
-  MapPin,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Users,
-  Edit2,
-  ExternalLink,
-  Filter,
-  XCircle,
-  Clock
-} from "lucide-react";
+import { Briefcase, Plus, Search, MapPin, Building2, CheckCircle2, Users, Edit2, Clock } from "lucide-react";
 
 function formatTimeAgo(dateString: string) {
   const date = new Date(dateString);
@@ -100,7 +87,7 @@ export default function JobsPage() {
       });
 
       // 3. Fetch applications by current user to mark "Applied ✓"
-      let myAppliedJobIds = new Set<string>();
+      const myAppliedJobIds = new Set<string>();
       if (viewerId) {
         const { data: myApps } = await supabase
           .from("job_applications")
@@ -120,9 +107,9 @@ export default function JobsPage() {
       }));
 
       setJobListings(enrichedJobs);
-    } catch (err: any) {
+    } catch (err) {
       console.error("[JobsPage] Error fetching jobs:", err);
-      setError(err.message || "Failed to load job listings.");
+      setError(getErrorMessage(err) || "Failed to load job listings.");
     } finally {
       setLoading(false);
     }

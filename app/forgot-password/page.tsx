@@ -1,8 +1,10 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import Image from "next/image";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -27,8 +29,8 @@ export default function ForgotPasswordPage() {
       if (error) throw error;
 
       setMessage("If an account exists with this email, a password reset link has been sent.");
-    } catch (err: any) {
-      setError(err.message || "Failed to send reset link. Please try again.");
+    } catch (err) {
+      setError(getErrorMessage(err) || "Failed to send reset link. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -40,13 +42,13 @@ export default function ForgotPasswordPage() {
         <div className="bg-surface border border-border shadow-sm rounded-xl p-6 md:p-8 space-y-6">
           <div className="text-left flex flex-col gap-4">
             <div className="flex items-center gap-2">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-8 h-8" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-8 h-8" />
               <span className="text-2xl font-heading font-bold tracking-tight text-heading">Techmon</span>
             </div>
             <div>
               <h2 className="text-xl font-heading font-semibold text-heading">Forgot Password</h2>
               <p className="text-sm text-body mt-1">
-                Enter your email address and we'll send you a link to reset your password.
+                Enter your email address and we&apos;ll send you a link to reset your password.
               </p>
             </div>
           </div>

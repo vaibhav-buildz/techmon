@@ -19,12 +19,15 @@ type Props = {
   storyMediaUrl: string;
 };
 
-export default function SaveToHighlightModal({
+export default function SaveToHighlightModal(props: Props) {
+  return props.isOpen ? <SaveToHighlightModalContent {...props} /> : null;
+}
+
+function SaveToHighlightModalContent({
   isOpen,
   onClose,
   userId,
   storyId,
-  storyMediaUrl,
 }: Props) {
   const [highlights, setHighlights] = useState<HighlightItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,11 +37,7 @@ export default function SaveToHighlightModal({
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const fetchHighlights = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Fetch user's highlights
+    // Fetch user's highlights
       const { data, error: fetchError } = await supabase
         .from("highlights")
         .select("id, title, cover_url")
@@ -46,7 +45,7 @@ export default function SaveToHighlightModal({
         .order("created_at", { ascending: true });
 
       if (fetchError) throw fetchError;
-      setHighlights(data || []);
+      const added = new Set<string>();
 
       // Check which highlights already contain this story
       if (data && data.length > 0) {
@@ -58,22 +57,28 @@ export default function SaveToHighlightModal({
           .in("highlight_id", highlightIds);
 
         if (existingLinks) {
-          setAddedIds(new Set(existingLinks.map((l) => l.highlight_id)));
+          existingLinks.forEach(link => added.add(link.highlight_id));
         }
       }
-    } catch (err) {
-      console.error("[SaveToHighlightModal] Error:", err);
-      setError("Failed to load highlights.");
-    } finally {
-      setLoading(false);
-    }
+    return { highlights: data ?? [], added };
   }, [userId, storyId]);
 
+  const [refreshVersion, setRefreshVersion] = useState(0);
   useEffect(() => {
-    if (isOpen) {
-      fetchHighlights();
-    }
-  }, [isOpen, fetchHighlights]);
+    if (!isOpen) return;
+    let active = true;
+    void fetchHighlights().then(({ highlights, added }) => {
+      if (!active) return;
+      setHighlights(highlights);
+      setAddedIds(added);
+    }).catch(() => {
+      if (active) setError("Failed to load highlights.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchHighlights, isOpen, refreshVersion]);
+
 
   if (!isOpen) return null;
 
@@ -97,9 +102,9 @@ export default function SaveToHighlightModal({
         next.add(highlightId);
         return next;
       });
-    } catch (err: any) {
+    } catch (err) {
       // Ignore duplicate errors
-      if (err?.code === "23505") {
+      if (typeof err === "object" && err !== null && "code" in err && err.code === "23505") {
         setAddedIds((prev) => {
           const next = new Set(prev);
           next.add(highlightId);
@@ -237,7 +242,7 @@ export default function SaveToHighlightModal({
         preSelectedStoryId={storyId}
         onCreated={() => {
           setCreateModalOpen(false);
-          fetchHighlights(); // Refresh the list
+          setRefreshVersion(version => version + 1);
         }}
       />
     </>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { getErrorMessage } from "@/lib/getErrorMessage";
+import { useState, useEffect, useEffectEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { Group } from "@/lib/types";
-import { X, Upload, Plus, Trash2, Image as ImageIcon, Loader2, Lock, Globe, Users2 } from "lucide-react";
+import { X, Plus, Trash2, Image as ImageIcon, Loader2, Lock, Globe, Users2 } from "lucide-react";
 
 type Props = {
   isOpen: boolean;
@@ -25,7 +26,6 @@ export default function CreateGroupModal({
   const [isPrivate, setIsPrivate] = useState(false);
   const [coverUrl, setCoverUrl] = useState("");
   
-  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +37,6 @@ export default function CreateGroupModal({
     setTopicTags([]);
     setIsPrivate(false);
     setCoverUrl("");
-    setCoverFile(null);
     setError(null);
   };
 
@@ -46,9 +45,11 @@ export default function CreateGroupModal({
     onClose();
   };
 
+  const closeOnEscape = useEffectEvent(handleClose);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key === "Escape") closeOnEscape();
     };
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown);
@@ -77,29 +78,19 @@ export default function CreateGroupModal({
       return;
     }
 
-    setCoverFile(file);
     setError(null);
     setUploadingImage(true);
 
     try {
       const fileExt = file.name.split(".").pop();
       const fileName = `${currentUserId}_${Date.now()}.${fileExt}`;
-      const filePath = `group_covers/${fileName}`;
+      const filePath = `${currentUserId}/group_covers/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from("groups")
         .upload(filePath, file, { upsert: true });
 
-      if (uploadError) {
-        // Fallback: convert file to Base64 data URL if storage bucket fails
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setCoverUrl(reader.result as string);
-          setUploadingImage(false);
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
+      if (uploadError) throw uploadError;
 
       const { data: publicUrlData } = supabase.storage
         .from("groups")
@@ -108,14 +99,9 @@ export default function CreateGroupModal({
       if (publicUrlData?.publicUrl) {
         setCoverUrl(publicUrlData.publicUrl);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error uploading cover image:", err);
-      // Fallback base64
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setCoverUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      setError(getErrorMessage(err) || "Could not upload the cover image.");
     } finally {
       setUploadingImage(false);
     }
@@ -136,7 +122,7 @@ export default function CreateGroupModal({
     setError(null);
 
     try {
-      // 1. Insert into groups table
+      // The database creates the administrator membership in the same transaction.
       const { data: groupData, error: groupError } = await supabase
         .from("groups")
         .insert({
@@ -152,17 +138,6 @@ export default function CreateGroupModal({
 
       if (groupError) throw groupError;
 
-      // 2. Add creator as admin in group_members table
-      const { error: memberError } = await supabase.from("group_members").insert({
-        group_id: groupData.id,
-        user_id: currentUserId,
-        role: "admin",
-      });
-
-      if (memberError) {
-        console.error("Error inserting group admin member:", memberError);
-      }
-
       onGroupCreated({
         ...groupData,
         memberCount: 1,
@@ -171,9 +146,9 @@ export default function CreateGroupModal({
       });
 
       handleClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error creating group:", err);
-      setError(err.message || "Failed to create group. Please try again.");
+      setError(getErrorMessage(err) || "Failed to create group. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -304,7 +279,6 @@ export default function CreateGroupModal({
                   type="button"
                   onClick={() => {
                     setCoverUrl("");
-                    setCoverFile(null);
                   }}
                   className="absolute top-2 right-2 p-1.5 bg-black/70 text-white rounded-lg hover:bg-red-600 transition-colors"
                 >
@@ -363,6 +337,7 @@ export default function CreateGroupModal({
             <label className="relative inline-flex items-center cursor-pointer">
               <input
                 type="checkbox"
+                aria-label="Private group"
                 checked={isPrivate}
                 onChange={(e) => setIsPrivate(e.target.checked)}
                 className="sr-only peer"

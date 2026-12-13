@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { X, Link as LinkIcon, Check, Send as SendIcon } from "lucide-react";
+import { X, Link as LinkIcon, Check } from "lucide-react";
 
 type Profile = {
   id: string;
@@ -26,16 +26,8 @@ export default function SharePostModal({ isOpen, onClose, postId, currentUserId 
   const [sentUserIds, setSentUserIds] = useState<Set<string>>(new Set());
   const [sendingUserId, setSendingUserId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen && currentUserId) {
-      fetchFollowers();
-    }
-  }, [isOpen, currentUserId]);
-
-  const fetchFollowers = async () => {
-    setLoading(true);
-    try {
-      // Fetch users the current user follows
+  const fetchFollowers = useCallback(async () => {
+    // Fetch users the current user follows
       const { data: follows, error: followsError } = await supabase
         .from("follows")
         .select("following_id")
@@ -45,8 +37,7 @@ export default function SharePostModal({ isOpen, onClose, postId, currentUserId 
 
       const followingIds = follows?.map(f => f.following_id) || [];
       if (followingIds.length === 0) {
-        setFollowers([]);
-        return;
+        return [];
       }
 
       const { data: profiles, error: profilesError } = await supabase
@@ -56,13 +47,21 @@ export default function SharePostModal({ isOpen, onClose, postId, currentUserId 
 
       if (profilesError) throw profilesError;
 
-      setFollowers(profiles || []);
-    } catch (err) {
-      console.error("Error fetching followers to share:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      return profiles ?? [];
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (!isOpen || !currentUserId) return;
+    let active = true;
+    void fetchFollowers().then((rows) => {
+      if (active) setFollowers(rows);
+    }).catch((error: unknown) => {
+      if (active) console.error("Error fetching followers", error);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [isOpen, currentUserId, fetchFollowers]);
 
   const handleCopyLink = async () => {
     const url = `${window.location.origin}/post/${postId}`;
@@ -133,7 +132,7 @@ export default function SharePostModal({ isOpen, onClose, postId, currentUserId 
             <X className="w-5 h-5" />
           </button>
         </div>
-        
+
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <h3 className="text-xs font-mono font-bold text-muted uppercase tracking-wider mb-2">Send message to</h3>
           {loading ? (
@@ -141,7 +140,7 @@ export default function SharePostModal({ isOpen, onClose, postId, currentUserId 
               <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin"></div>
             </div>
           ) : followers.length === 0 ? (
-            <p className="text-xs font-mono text-muted text-center py-4">You aren't following anyone yet.</p>
+            <p className="text-xs font-mono text-muted text-center py-4">You aren&apos;t following anyone yet.</p>
           ) : (
             <div className="space-y-3">
               {followers.map(user => {

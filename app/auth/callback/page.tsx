@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -26,9 +27,9 @@ export default function AuthCallbackPage() {
         } else {
           router.push("/onboarding");
         }
-      } catch (err: any) {
+      } catch (err) {
         console.error("[AuthCallback] Error fetching profile:", err);
-        if (isMounted) setError(err.message);
+        if (isMounted) setError(getErrorMessage(err));
       }
     };
 
@@ -60,10 +61,10 @@ export default function AuthCallbackPage() {
             router.push("/login");
           }
         }, 2500);
-      } catch (err: any) {
+      } catch (err) {
         console.error("[AuthCallback] Error:", err);
         if (isMounted) {
-          setError(err.message);
+          setError(getErrorMessage(err));
           setTimeout(() => router.push("/login"), 2000);
         }
       }

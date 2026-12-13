@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { JobListing } from "@/lib/types";
@@ -16,7 +17,11 @@ type Props = {
 const JOB_TYPES = ["Full-time", "Part-time", "Internship", "Contract"] as const;
 const WORK_MODES = ["Remote", "Onsite", "Hybrid"] as const;
 
-export default function JobListingModal({
+export default function JobListingModal(props: Props) {
+  return props.isOpen ? <JobListingModalContent key={props.jobToEdit?.id} {...props} /> : null;
+}
+
+function JobListingModalContent({
   isOpen,
   onClose,
   currentUserId,
@@ -25,75 +30,36 @@ export default function JobListingModal({
 }: Props) {
   const isEditing = Boolean(jobToEdit);
 
-  const [title, setTitle] = useState("");
-  const [company, setCompany] = useState("");
-  const [location, setLocation] = useState("");
-  const [jobType, setJobType] = useState<JobListing["job_type"]>("Full-time");
-  const [workMode, setWorkMode] = useState<JobListing["work_mode"]>("Remote");
-  const [description, setDescription] = useState("");
-  const [requirements, setRequirements] = useState("");
-  const [applyUrl, setApplyUrl] = useState("");
-  const [applyEmail, setApplyEmail] = useState("");
+  const [title, setTitle] = useState(jobToEdit?.title ?? "");
+  const [company, setCompany] = useState(jobToEdit?.company ?? "");
+  const [location, setLocation] = useState(jobToEdit?.location ?? "");
+  const [jobType, setJobType] = useState<JobListing["job_type"]>(jobToEdit?.job_type ?? "Full-time");
+  const [workMode, setWorkMode] = useState<JobListing["work_mode"]>(jobToEdit?.work_mode ?? "Remote");
+  const [description, setDescription] = useState(jobToEdit?.description ?? "");
+  const [requirements, setRequirements] = useState(jobToEdit?.requirements ?? "");
+  const [applyUrl, setApplyUrl] = useState(jobToEdit?.apply_url ?? "");
+  const [applyEmail, setApplyEmail] = useState(jobToEdit?.apply_email ?? "");
   const [tagInput, setTagInput] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [expiresAt, setExpiresAt] = useState("");
+  const [tags, setTags] = useState<string[]>(jobToEdit?.tags ?? []);
+  const [expiresAt, setExpiresAt] = useState(jobToEdit?.expires_at ? new Date(jobToEdit.expires_at).toISOString().split("T")[0] : "");
 
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (jobToEdit) {
-      setTitle(jobToEdit.title || "");
-      setCompany(jobToEdit.company || "");
-      setLocation(jobToEdit.location || "");
-      setJobType(jobToEdit.job_type || "Full-time");
-      setWorkMode(jobToEdit.work_mode || "Remote");
-      setDescription(jobToEdit.description || "");
-      setRequirements(jobToEdit.requirements || "");
-      setApplyUrl(jobToEdit.apply_url || "");
-      setApplyEmail(jobToEdit.apply_email || "");
-      setTags(Array.isArray(jobToEdit.tags) ? jobToEdit.tags : []);
-      setExpiresAt(jobToEdit.expires_at ? new Date(jobToEdit.expires_at).toISOString().split("T")[0] : "");
-    } else {
-      resetForm();
-    }
-  }, [jobToEdit, isOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key === "Escape") onClose();
     };
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown);
     }
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
-  const resetForm = () => {
-    setTitle("");
-    setCompany("");
-    setLocation("");
-    setJobType("Full-time");
-    setWorkMode("Remote");
-    setDescription("");
-    setRequirements("");
-    setApplyUrl("");
-    setApplyEmail("");
-    setTagInput("");
-    setTags([]);
-    setExpiresAt("");
-    setSubmitting(false);
-    setDeleting(false);
-    setConfirmDelete(false);
-    setError(null);
-  };
-
-  const handleClose = () => {
-    resetForm();
-    onClose();
-  };
+  const handleClose = onClose;
 
   const handleAddTag = () => {
     const trimmed = tagInput.trim().replace(/,/g, "");
@@ -158,9 +124,9 @@ export default function JobListingModal({
 
       onJobSaved();
       handleClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[JobListingModal] Error saving job listing:", err);
-      setError(err.message || "Failed to save job listing. Please try again.");
+      setError(getErrorMessage(err) || "Failed to save job listing. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -182,9 +148,9 @@ export default function JobListingModal({
 
       onJobSaved();
       handleClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[JobListingModal] Error deleting job:", err);
-      setError(err.message || "Failed to delete job listing.");
+      setError(getErrorMessage(err) || "Failed to delete job listing.");
     } finally {
       setDeleting(false);
       setConfirmDelete(false);

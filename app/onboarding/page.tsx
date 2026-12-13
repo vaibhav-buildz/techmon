@@ -1,5 +1,8 @@
 "use client";
 
+import type { User } from "@supabase/supabase-js";
+import { useUsernameAvailability } from "@/lib/useUsernameAvailability";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -18,16 +21,13 @@ export default function OnboardingPage() {
   // Form state
   const [username, setUsername] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [checkingUsername, setCheckingUsername] = useState(false);
-  const [usernameStatus, setUsernameStatus] = useState<"available" | "taken" | "invalid" | null>(null);
-  const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [headline, setHeadline] = useState("");
   const [organization, setOrganization] = useState("");
   const [bio, setBio] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
 
-  const generateSuggestions = async (user: any): Promise<string[]> => {
+  const generateSuggestions = async (user: User): Promise<string[]> => {
     const emailPrefix = user.email ? user.email.split("@")[0] : "";
     let base = emailPrefix.toLowerCase().trim().replace(/[^a-z0-9_]/g, "");
 
@@ -102,8 +102,8 @@ export default function OnboardingPage() {
         if (suggestedList.length > 0) {
           setUsername(suggestedList[0]);
         }
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err) {
+        setError(getErrorMessage(err));
       } finally {
         setLoading(false);
       }
@@ -112,51 +112,7 @@ export default function OnboardingPage() {
     checkUser();
   }, [router]);
 
-  // Debounced username availability check
-  useEffect(() => {
-    if (!username.trim()) {
-      setUsernameStatus(null);
-      setUsernameMessage(null);
-      setCheckingUsername(false);
-      return;
-    }
-
-    if (username.length < 3) {
-      setUsernameStatus("invalid");
-      setUsernameMessage("Username must be at least 3 characters");
-      setCheckingUsername(false);
-      return;
-    }
-
-    setCheckingUsername(true);
-    setUsernameStatus(null);
-    setUsernameMessage(null);
-
-    const timer = setTimeout(async () => {
-      try {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("username", username);
-
-        if (error) throw error;
-
-        if (data && data.length > 0) {
-          setUsernameStatus("taken");
-          setUsernameMessage("Username is taken");
-        } else {
-          setUsernameStatus("available");
-          setUsernameMessage("Username is available");
-        }
-      } catch (err) {
-        console.error("[Onboarding] Error checking username:", err);
-      } finally {
-        setCheckingUsername(false);
-      }
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [username]);
+  const { usernameStatus, usernameMessage, checkingUsername } = useUsernameAvailability(username);
 
   const handleUsernameChange = (val: string) => {
     // Only allow lowercase letters, numbers, underscores
@@ -210,8 +166,8 @@ export default function OnboardingPage() {
       });
 
       router.push(`/profile/${username.trim()}`);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
       setSubmitting(false);
     }
   };

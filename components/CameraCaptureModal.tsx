@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useRef, useEffect, useCallback } from "react";
 import {
   X,
@@ -59,7 +60,11 @@ const FONT_STYLES: { id: FontStyle; label: string; class: string }[] = [
   { id: "typewriter", label: "Typewriter", class: "font-mono font-semibold" },
 ];
 
-export default function CameraCaptureModal({
+export default function CameraCaptureModal(props: Props) {
+  return props.isOpen ? <CameraCaptureContent {...props} /> : null;
+}
+
+function CameraCaptureContent({
   isOpen,
   onClose,
   userId,
@@ -74,7 +79,7 @@ export default function CameraCaptureModal({
   const [mediaType, setMediaType] = useState<"image" | "video">("image");
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [streamLoading, setStreamLoading] = useState(false);
+  const [streamLoading, setStreamLoading] = useState(true);
 
   // Editor Tools State
   const [activeTool, setActiveTool] = useState<ToolMode>("none");
@@ -100,7 +105,7 @@ export default function CameraCaptureModal({
   } | null>(null);
 
   // Base Image Panning Ref
-  const isImagePanningRef = useRef(false);
+  const [isImagePanning, setIsImagePanning] = useState(false);
   const imagePanStartRef = useRef<{
     startX: number;
     startY: number;
@@ -129,41 +134,39 @@ export default function CameraCaptureModal({
     }
   }, [stream]);
 
-  // Start camera stream
-  const startCamera = useCallback(async () => {
-    stopStream();
-    setError(null);
-    setStreamLoading(true);
-
-    try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-      });
-      setStream(mediaStream);
-    } catch (err: any) {
-      console.error("Camera error:", err);
-      if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
-        setError("Camera access denied. Please allow camera access in your browser settings.");
-      } else if (err.name === "NotFoundError") {
-        setError("No camera found. Please connect a camera and try again.");
-      } else {
-        setError("Could not access camera. Please try again.");
-      }
-    } finally {
-      setStreamLoading(false);
-    }
-  }, [stopStream]);
-
-  // Start/stop streams based on active tab and open state
+  // Tie the device stream to the visible camera tab.
   useEffect(() => {
-    if (!isOpen || capturedBlob) return;
+    if (!isOpen || capturedBlob || activeTab !== "camera") return;
+    let active = true;
+    let assignedStream: MediaStream | undefined;
 
-    if (activeTab === "camera") {
-      startCamera();
-    } else {
-      stopStream();
-    }
-  }, [activeTab, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    const request = navigator.mediaDevices ? navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+    }) : Promise.reject(new Error("Camera requires a secure context."));
+    request.then((mediaStream) => {
+      assignedStream = mediaStream;
+      if (active) {
+        setStream(mediaStream);
+        setStreamLoading(false);
+      } else {
+        mediaStream.getTracks().forEach((track) => track.stop());
+      }
+    }).catch((error: unknown) => {
+      if (!active) return;
+      const name = error instanceof DOMException ? error.name : "";
+      setError(name === "NotAllowedError" || name === "PermissionDeniedError"
+        ? "Camera access denied. Please allow camera access in your browser settings."
+        : name === "NotFoundError"
+          ? "No camera found. Please connect a camera and try again."
+          : "Could not access camera. Please try again.");
+      setStreamLoading(false);
+    });
+
+    return () => {
+      active = false;
+      assignedStream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [activeTab, capturedBlob, isOpen]);
 
   // Attach stream to video element AFTER React renders it
   useEffect(() => {
@@ -197,22 +200,9 @@ export default function CameraCaptureModal({
     }
   }, []);
 
-  // Cleanup on close
-  useEffect(() => {
-    if (!isOpen) {
-      stopStream();
-      setCapturedBlob(null);
-      if (capturedPreview) {
-        URL.revokeObjectURL(capturedPreview);
-      }
-      setCapturedPreview(null);
-      setMediaType("image");
-      setError(null);
-      setUploading(false);
-      setActiveTab("camera");
-      resetEditorState();
-    }
-  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    if (capturedPreview) URL.revokeObjectURL(capturedPreview);
+  }, [capturedPreview]);
 
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -290,18 +280,15 @@ export default function CameraCaptureModal({
   // Retake / Clear selection — go back to live view or upload picker
   const handleRetake = useCallback(() => {
     setCapturedBlob(null);
-    if (capturedPreview) {
-      URL.revokeObjectURL(capturedPreview);
-    }
     setCapturedPreview(null);
     setMediaType("image");
     setError(null);
     resetEditorState();
 
     if (activeTab === "camera") {
-      startCamera();
+      setStreamLoading(true);
     }
-  }, [activeTab, capturedPreview, startCamera, resetEditorState]);
+  }, [activeTab, resetEditorState]);
 
   // --- BASE MEDIA PAN & ZOOM HANDLERS ---
   const handleWheel = (e: React.WheelEvent) => {
@@ -319,7 +306,7 @@ export default function CameraCaptureModal({
 
   const handleMediaPointerDown = (e: React.PointerEvent) => {
     if (activeTool === "draw" || dragItem) return;
-    isImagePanningRef.current = true;
+    setIsImagePanning(true);
     imagePanStartRef.current = {
       startX: e.clientX,
       startY: e.clientY,
@@ -468,7 +455,7 @@ export default function CameraCaptureModal({
     }
 
     // 2. Base Image Panning
-    if (isImagePanningRef.current) {
+    if (isImagePanning) {
       const dx = e.clientX - imagePanStartRef.current.startX;
       const dy = e.clientY - imagePanStartRef.current.startY;
       setImagePan({
@@ -480,7 +467,7 @@ export default function CameraCaptureModal({
 
   const onPointerUp = () => {
     setDragItem(null);
-    isImagePanningRef.current = false;
+    setIsImagePanning(false);
   };
 
   // --- COMPOSITE & SHARE STORY ---
@@ -630,9 +617,9 @@ export default function CameraCaptureModal({
 
       onStoryCreated?.();
       onClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error sharing story:", err);
-      setError(err.message || "Failed to share story. Please try again.");
+      setError(getErrorMessage(err) || "Failed to share story. Please try again.");
     } finally {
       setUploading(false);
     }
@@ -699,7 +686,7 @@ export default function CameraCaptureModal({
               playsInline
               style={{
                 transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageScale})`,
-                transition: isImagePanningRef.current ? "none" : "transform 0.1s ease-out",
+                transition: isImagePanning ? "none" : "transform 0.1s ease-out",
               }}
               className="w-full h-full object-contain bg-black pointer-events-none"
             />
@@ -709,7 +696,7 @@ export default function CameraCaptureModal({
               alt="Story Preview"
               style={{
                 transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageScale})`,
-                transition: isImagePanningRef.current ? "none" : "transform 0.1s ease-out",
+                transition: isImagePanning ? "none" : "transform 0.1s ease-out",
               }}
               className="w-full h-full object-contain bg-black pointer-events-none"
             />
@@ -1028,6 +1015,8 @@ export default function CameraCaptureModal({
                     key={tab.id}
                     onClick={() => {
                       if (activeTab !== tab.id) {
+                        setError(null);
+                        setStreamLoading(tab.id === "camera");
                         setActiveTab(tab.id);
                         setError(null);
                       }

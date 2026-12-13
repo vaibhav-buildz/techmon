@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -77,9 +78,9 @@ export default function LoginActivityPage() {
 
       if (fetchError) throw fetchError;
       setHistory(data || []);
-    } catch (err: any) {
+    } catch (err) {
       console.error("[LoginActivity] Fetch error:", err);
-      setError(err.message);
+      setError(getErrorMessage(err));
       setHistory([]);
     } finally {
       setLoading(false);

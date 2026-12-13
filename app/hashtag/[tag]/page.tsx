@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import PostGrid from "@/components/PostGrid";
@@ -76,7 +77,7 @@ export default function HashtagPage({ params }: { params: { tag: string } }) {
         .select("post_id, id")
         .in("post_id", postIds);
 
-      let savedPostsData: any[] = [];
+      let savedPostsData: { post_id: string; collection_id: string }[] = [];
       if (userId) {
         const { data: fetchSavedData } = await supabase
           .from("saved_posts")
@@ -110,8 +111,8 @@ export default function HashtagPage({ params }: { params: { tag: string } }) {
       });
 
       setPosts(mergedPosts as Post[]);
-    } catch (err: any) {
-      console.error("Hashtag posts fetch failed:", err.message);
+    } catch (err) {
+      console.error("Hashtag posts fetch failed:", getErrorMessage(err));
     } finally {
       setLoading(false);
     }

@@ -111,7 +111,7 @@ export default function StandalonePostPage() {
           name: authorProfile.name,
           avatar_url: authorProfile.avatar_url || "",
           headline: authorProfile.headline || "",
-          username: (authorProfile as any).username,
+          username: "username" in authorProfile ? authorProfile.username : undefined,
         },
         likeCount: postLikes.length,
         commentCount: commentsData?.length || 0,
@@ -127,7 +127,7 @@ export default function StandalonePostPage() {
             name: opProfile.name,
             avatar_url: opProfile.avatar_url || "",
             headline: opProfile.headline || "",
-            username: (opProfile as any).username,
+            username: "username" in opProfile ? opProfile.username : undefined,
           },
           likeCount: 0,
           commentCount: 0,
@@ -136,7 +136,7 @@ export default function StandalonePostPage() {
       }
 
       setPost(mergedPost);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to fetch post:", err);
       setError("Failed to load post.");
     } finally {

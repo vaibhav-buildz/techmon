@@ -21,7 +21,11 @@ type Props = {
   currentUserId: string | null;
 };
 
-export default function LikesModal({
+export default function LikesModal(props: Props) {
+  return props.isOpen ? <LikesModalContent {...props} /> : null;
+}
+
+function LikesModalContent({
   isOpen,
   onClose,
   postId,
@@ -32,13 +36,9 @@ export default function LikesModal({
   const [error, setError] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    if (!postId) return;
-    try {
-      setLoading(true);
-      setError(null);
-
-      // 1. Fetch from likes table
+  const fetchUsers = useCallback(async (): Promise<ProfileListItem[]> => {
+    if (!postId) return [];
+    // 1. Fetch from likes table
       const { data: likesRows, error } = await supabase
         .from("likes")
         .select("user_id")
@@ -50,8 +50,7 @@ export default function LikesModal({
       const targetIds = (likesRows || []).map((r) => r.user_id);
 
       if (targetIds.length === 0) {
-        setUsers([]);
-        return;
+        return [];
       }
 
       // 2. Fetch profiles
@@ -63,7 +62,7 @@ export default function LikesModal({
       if (profilesError) throw profilesError;
 
       // 3. Check who the current user follows
-      let followingSet = new Set<string>();
+      const followingSet = new Set<string>();
       if (currentUserId) {
         const { data: myFollowing } = await supabase
           .from("follows")
@@ -86,19 +85,20 @@ export default function LikesModal({
         };
       }).filter(Boolean) as ProfileListItem[];
 
-      setUsers(mappedUsers);
-    } catch (err: any) {
-      console.error(`Error fetching likes:`, err);
-      setError(`Failed to load likes.`);
-    } finally {
-      setLoading(false);
-    }
+      return mappedUsers;
   }, [postId, currentUserId]);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchUsers();
-    }
+    if (!isOpen) return;
+    let active = true;
+    void fetchUsers().then((rows) => {
+      if (active) setUsers(rows);
+    }).catch(() => {
+        if (active) setError("Failed to load likes.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [isOpen, fetchUsers]);
 
   if (!isOpen) return null;
@@ -131,7 +131,7 @@ export default function LikesModal({
       setUsers((prev) =>
         prev.map((u) => (u.id === targetId ? { ...u, isFollowing: true } : u))
       );
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error following user:", err);
     } finally {
       setActionLoadingId(null);
@@ -153,7 +153,7 @@ export default function LikesModal({
       setUsers((prev) =>
         prev.map((u) => (u.id === targetId ? { ...u, isFollowing: false } : u))
       );
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error unfollowing user:", err);
     } finally {
       setActionLoadingId(null);

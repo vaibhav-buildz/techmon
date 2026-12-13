@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import type { User } from "@supabase/supabase-js";
+import { useEffect, useEffectEvent, useState, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Conversation, Message } from "@/lib/types";
@@ -16,7 +17,6 @@ import {
   Mic,
   BarChart2,
   X,
-  Download,
   Trash2,
   Check,
   CheckCircle2,
@@ -26,6 +26,7 @@ import {
   EyeOff
 } from "lucide-react";
 import CameraCaptureModal from "@/components/CameraCaptureModal";
+import MessageAttachment, { messageAttachmentPath } from "@/components/MessageAttachment";
 
 type UserProfile = {
   id: string;
@@ -55,7 +56,7 @@ function getMessageSnippet(msg: Message): string {
     try {
       const p = JSON.parse(msg.content);
       return `📊 Poll: ${p.question || "Poll"}`;
-    } catch (e) {
+    } catch {
       return "📊 Poll";
     }
   }
@@ -63,7 +64,7 @@ function getMessageSnippet(msg: Message): string {
     try {
       const c = JSON.parse(msg.content);
       return `👤 Contact: ${c.name || "User"}`;
-    } catch (e) {
+    } catch {
       return "👤 Contact";
     }
   }
@@ -79,7 +80,7 @@ export default function MessagesPage() {
   const searchParams = useSearchParams();
   const activeConversationId = searchParams.get("conversation");
 
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [conversations, setConversations] = useState<ConversationWithDetails[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,6 +97,7 @@ export default function MessagesPage() {
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<{ conversationId: string; message: string } | null>(null);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -105,7 +107,7 @@ export default function MessagesPage() {
   const [recordingTime, setRecordingTime] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const recordingIntervalRef = useRef<any>(null);
+  const recordingIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Poll Creator Modal States
   const [isPollModalOpen, setIsPollModalOpen] = useState(false);
@@ -119,23 +121,8 @@ export default function MessagesPage() {
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   // Mobile Touch Gesture Refs
-  const longPressTimerRef = useRef<any>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef<{ time: number; msgId: string } | null>(null);
-
-  // Load hidden message IDs from localStorage on user fetch
-  useEffect(() => {
-    if (currentUser && typeof window !== "undefined") {
-      const stored = localStorage.getItem(`techmon_hidden_messages_${currentUser.id}`);
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          setHiddenMsgIds(new Set(parsed));
-        } catch (e) {
-          console.error("Error reading hidden messages", e);
-        }
-      }
-    }
-  }, [currentUser]);
 
   // Fetch initial data
   useEffect(() => {
@@ -154,10 +141,11 @@ export default function MessagesPage() {
         if (stored) {
           try {
             storedHiddenSet = new Set(JSON.parse(stored));
-            setHiddenMsgIds(storedHiddenSet);
-          } catch (e) {}
+          } catch {}
         }
       }
+
+      setHiddenMsgIds(storedHiddenSet);
 
       // Fetch conversations
       const { data: convos, error: convosError } = await supabase
@@ -230,6 +218,10 @@ export default function MessagesPage() {
         .eq("conversation_id", activeConversationId)
         .order("created_at", { ascending: true });
 
+      if (error) {
+        console.error("Could not load conversation messages:", error);
+        return;
+      }
       if (data) {
         setMessages(data);
       }
@@ -271,6 +263,70 @@ export default function MessagesPage() {
   }, [currentUser, activeConversationId]);
 
   // Realtime subscription
+  const getOrFetchNextVisibleMessage = async (
+    convoId: string,
+    ignoreMsgId: string,
+    currentHiddenSet: Set<string>,
+    currentMessages: Message[]
+  ): Promise<Message | undefined> => {
+    const localVisible = currentMessages
+      .filter(m => m.conversation_id === convoId && m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id))
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+    if (localVisible.length > 0) {
+      return localVisible[localVisible.length - 1];
+    }
+
+    const { data: recentMsgs } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("conversation_id", convoId)
+      .eq("deleted", false)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (!recentMsgs) return undefined;
+    return recentMsgs.find(m => m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id));
+  };
+
+  // Actions Handlers
+
+  const handleRealtimeUpdate = useEffectEvent(async (updatedMsg: Message) => {
+    if (updatedMsg.conversation_id === activeConversationId) {
+      setMessages(prev => prev.map(m => m.id === updatedMsg.id ? updatedMsg : m));
+    }
+
+    if (updatedMsg.deleted) {
+      const nextLast = await getOrFetchNextVisibleMessage(
+        updatedMsg.conversation_id,
+        updatedMsg.id,
+        hiddenMsgIds,
+        messages
+      );
+      setConversations(prev => {
+        const updated = prev.map(c => {
+          if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
+            return { ...c, lastMessage: nextLast };
+          }
+          return c;
+        });
+        updated.sort((a, b) => {
+          const dateA = a.lastMessage ? new Date(a.lastMessage.created_at).getTime() : new Date(a.created_at).getTime();
+          const dateB = b.lastMessage ? new Date(b.lastMessage.created_at).getTime() : new Date(b.created_at).getTime();
+          return dateB - dateA;
+        });
+        return updated;
+      });
+    } else {
+      setConversations(prev => prev.map(c => {
+        if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
+          return { ...c, lastMessage: updatedMsg };
+        }
+        return c;
+      }));
+    }
+  });
+
   useEffect(() => {
     if (!currentUser) return;
 
@@ -302,7 +358,7 @@ export default function MessagesPage() {
           }
 
           setConversations(prev => {
-            let updated = prev.map(c => {
+            const updated = prev.map(c => {
               if (c.id === newMsg.conversation_id) {
                 const isUnread = newMsg.sender_id !== currentUser.id && newMsg.conversation_id !== activeConversationId;
                 return {
@@ -323,40 +379,7 @@ export default function MessagesPage() {
             return updated;
           });
         } else if (payload.eventType === 'UPDATE') {
-          const updatedMsg = payload.new as Message;
-          if (updatedMsg.conversation_id === activeConversationId) {
-            setMessages(prev => prev.map(m => m.id === updatedMsg.id ? updatedMsg : m));
-          }
-
-          if (updatedMsg.deleted) {
-            const nextLast = await getOrFetchNextVisibleMessage(
-              updatedMsg.conversation_id,
-              updatedMsg.id,
-              hiddenMsgIds,
-              messages
-            );
-            setConversations(prev => {
-              const updated = prev.map(c => {
-                if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
-                  return { ...c, lastMessage: nextLast };
-                }
-                return c;
-              });
-              updated.sort((a, b) => {
-                const dateA = a.lastMessage ? new Date(a.lastMessage.created_at).getTime() : new Date(a.created_at).getTime();
-                const dateB = b.lastMessage ? new Date(b.lastMessage.created_at).getTime() : new Date(b.created_at).getTime();
-                return dateB - dateA;
-              });
-              return updated;
-            });
-          } else {
-            setConversations(prev => prev.map(c => {
-              if (c.id === updatedMsg.conversation_id && c.lastMessage?.id === updatedMsg.id) {
-                return { ...c, lastMessage: updatedMsg };
-              }
-              return c;
-            }));
-          }
+          await handleRealtimeUpdate(payload.new as Message);
         }
       })
       .subscribe();
@@ -443,22 +466,58 @@ export default function MessagesPage() {
   };
 
   // Primary Send Message Handler
-  const handleSendMessage = async (e?: React.FormEvent, customPayload?: { content: string; media_type: any; media_url?: string }) => {
+  const handleSendMessage = async (e?: React.FormEvent, customPayload?: { content: string; media_type: NonNullable<Message["media_type"]>; media_url?: string }) => {
     if (e) e.preventDefault();
     if (!currentUser || !activeConversationId || isSending) return;
 
-    let content = customPayload ? customPayload.content : newMessage.trim();
-    let currentMediaType = customPayload ? customPayload.media_type : mediaType;
-    let currentMediaFile = customPayload ? null : mediaFile;
+    const content = customPayload ? customPayload.content : newMessage.trim();
+    const currentMediaType = customPayload ? customPayload.media_type : mediaType;
+    const currentMediaFile = customPayload ? null : mediaFile;
     const replyToId = replyingTo ? replyingTo.id : undefined;
 
     if (!content && !currentMediaFile && !currentMediaType) return;
 
     setIsSending(true);
+    setSendError(null);
+
+    let uploadedMediaUrl = customPayload?.media_url || null;
+
+    // Handle File Uploads for image, video, document, audio
+    if (currentMediaFile && !uploadedMediaUrl) {
+      let fileExt = "bin";
+      if (currentMediaType === "video") fileExt = "mp4";
+      else if (currentMediaType === "image") fileExt = "jpg";
+      else if (currentMediaType === "audio") fileExt = "webm";
+      else if (currentMediaType === "document" && docName) {
+        const extension = docName.split(".").pop();
+        fileExt = extension && /^[a-z0-9]{1,12}$/i.test(extension) ? extension : "bin";
+      }
+
+      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
+      const filePath = `${currentUser.id}/${fileName}`;
+
+      let contentType = currentMediaFile.type || "application/octet-stream";
+      if (currentMediaType === "video" && !currentMediaFile.type) contentType = "video/mp4";
+      if (currentMediaType === "image" && !currentMediaFile.type) contentType = "image/jpeg";
+      if (currentMediaType === "audio" && !currentMediaFile.type) contentType = "audio/webm";
+
+      const { error: uploadError } = await supabase.storage
+        .from("messages")
+        .upload(filePath, currentMediaFile, { contentType });
+
+      if (uploadError) {
+        console.error("Storage upload error:", uploadError);
+        setSendError({ conversationId: activeConversationId, message: "Attachment upload failed. Try sending it again." });
+        setIsSending(false);
+        return;
+      }
+      uploadedMediaUrl = filePath;
+    }
+
     setNewMessage("");
 
     const tempId = `temp-${Date.now()}`;
-    let tempMediaUrl = mediaPreview;
+    const tempMediaUrl = mediaPreview;
 
     // Build Optimistic Message
     const optimisticMsg: Message = {
@@ -485,7 +544,7 @@ export default function MessagesPage() {
     setReplyingTo(null);
     
     setConversations(prev => {
-      let updated = prev.map(c => {
+      const updated = prev.map(c => {
         if (c.id === activeConversationId) {
           return { ...c, lastMessage: optimisticMsg };
         }
@@ -498,38 +557,6 @@ export default function MessagesPage() {
       }
       return updated;
     });
-
-    let uploadedMediaUrl = customPayload?.media_url || null;
-
-    // Handle File Uploads for image, video, document, audio
-    if (currentMediaFile && !uploadedMediaUrl) {
-      let fileExt = "bin";
-      if (currentMediaType === "video") fileExt = "mp4";
-      else if (currentMediaType === "image") fileExt = "jpg";
-      else if (currentMediaType === "audio") fileExt = "webm";
-      else if (currentMediaType === "document" && docName) {
-        fileExt = docName.split('.').pop() || "bin";
-      }
-
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
-      const filePath = `${currentUser.id}/${fileName}`;
-      
-      let contentType = currentMediaFile.type || "application/octet-stream";
-      if (currentMediaType === "video" && !currentMediaFile.type) contentType = "video/mp4";
-      if (currentMediaType === "image" && !currentMediaFile.type) contentType = "image/jpeg";
-      if (currentMediaType === "audio" && !currentMediaFile.type) contentType = "audio/webm";
-
-      const { error: uploadError } = await supabase.storage
-        .from("messages")
-        .upload(filePath, currentMediaFile, { contentType });
-        
-      if (!uploadError) {
-        const { data: publicUrlData } = supabase.storage.from("messages").getPublicUrl(filePath);
-        uploadedMediaUrl = publicUrlData.publicUrl;
-      } else {
-        console.error("Storage upload error:", uploadError);
-      }
-    }
 
     // Insert Message Row
     const { error, data } = await supabase
@@ -548,6 +575,7 @@ export default function MessagesPage() {
     if (error) {
       console.error("Failed to send message", error);
       setMessages(prev => prev.filter(m => m.id !== tempId));
+      setSendError({ conversationId: activeConversationId, message: "The message could not be sent." });
     } else if (data) {
       setMessages(prev => prev.map(m => m.id === tempId ? data as Message : m));
     }
@@ -555,33 +583,7 @@ export default function MessagesPage() {
   };
 
   // Helper to recompute the most recent visible message for conversation preview
-  const getOrFetchNextVisibleMessage = async (
-    convoId: string,
-    ignoreMsgId: string,
-    currentHiddenSet: Set<string>,
-    currentMessages: Message[]
-  ): Promise<Message | undefined> => {
-    const localVisible = currentMessages
-      .filter(m => m.conversation_id === convoId && m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id))
-      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
-    if (localVisible.length > 0) {
-      return localVisible[localVisible.length - 1];
-    }
-
-    const { data: recentMsgs } = await supabase
-      .from("messages")
-      .select("*")
-      .eq("conversation_id", convoId)
-      .eq("deleted", false)
-      .order("created_at", { ascending: false })
-      .limit(20);
-
-    if (!recentMsgs) return undefined;
-    return recentMsgs.find(m => m.id !== ignoreMsgId && !m.deleted && !currentHiddenSet.has(m.id));
-  };
-
-  // Actions Handlers
   const handleDeleteForMe = async (msg: Message) => {
     if (!currentUser) return;
     const newHiddenSet = new Set(hiddenMsgIds);
@@ -626,7 +628,14 @@ export default function MessagesPage() {
 
     setContextMenuMsg(null);
 
-    // Optimistic update for active chat messages
+    const { error } = await supabase.from("messages")
+      .update({ deleted: true }).eq("id", msg.id).select("id").single();
+    if (error) {
+      alert("Could not unsend the message.");
+      return;
+    }
+
+    // Update the active chat after the database has accepted the change.
     const updatedMessages = messages.map(m => m.id === msg.id ? { ...m, deleted: true } : m);
     setMessages(updatedMessages);
 
@@ -648,9 +657,7 @@ export default function MessagesPage() {
     // Delete file attachment from storage if present
     if (msg.media_url) {
       try {
-        const filePath = msg.media_url.includes("/messages/")
-          ? msg.media_url.split("/messages/").pop()
-          : null;
+        const filePath = messageAttachmentPath(msg.media_url, msg.sender_id);
 
         if (filePath) {
           await supabase.storage.from("messages").remove([filePath]);
@@ -660,15 +667,6 @@ export default function MessagesPage() {
       }
     }
 
-    // DB update
-    const { error } = await supabase
-      .from("messages")
-      .update({ deleted: true })
-      .eq("id", msg.id);
-
-    if (error) {
-      console.error("Error unsending message:", error);
-    }
   };
 
   const handleCopyMessage = (msg: Message) => {
@@ -693,11 +691,10 @@ export default function MessagesPage() {
     }
   };
 
-  const handleTouchEnd = (msg: Message) => {
+  const handleTouchEnd = (msg: Message, now: number) => {
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);
     }
-    const now = Date.now();
     if (lastTapRef.current && lastTapRef.current.msgId === msg.id && (now - lastTapRef.current.time) < 300) {
       // Double tap detected -> Reply!
       setReplyingTo(msg);
@@ -764,18 +761,14 @@ export default function MessagesPage() {
   const handleVotePoll = async (msg: Message, optionIdx: number) => {
     if (!currentUser || msg.deleted) return;
     try {
-      let pollData = JSON.parse(msg.content);
-      if (!pollData.votes) pollData.votes = {};
-
-      pollData.votes[currentUser.id] = optionIdx;
-      const updatedContent = JSON.stringify(pollData);
-
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, content: updatedContent } : m));
-
-      await supabase
-        .from("messages")
-        .update({ content: updatedContent })
-        .eq("id", msg.id);
+      const { data: updatedContent, error } = await supabase.rpc("vote_on_message", {
+        target_message: msg.id,
+        option_index: optionIdx,
+      });
+      if (error) throw error;
+      if (typeof updatedContent === "string") {
+        setMessages(previous => previous.map(message => message.id === msg.id ? { ...message, content: updatedContent } : message));
+      }
     } catch (err) {
       console.error("Error voting on poll:", err);
     }
@@ -813,7 +806,7 @@ export default function MessagesPage() {
           {conversations.length === 0 ? (
             <div className="p-8 text-center text-body flex flex-col items-center">
               <MessageCircle className="w-12 h-12 mb-3 text-gray-300" />
-              <p>No messages yet. Start a conversation from someone's profile.</p>
+              <p>No messages yet. Start a conversation from someone&apos;s profile.</p>
             </div>
           ) : (
             <ul className="divide-y divide-border">
@@ -877,7 +870,7 @@ export default function MessagesPage() {
               <MessageCircle className="w-10 h-10 text-gray-400" />
             </div>
             <h2 className="text-xl font-heading font-semibold text-heading mb-2">Your Messages</h2>
-            <p className="text-body max-w-sm">Select a conversation from the sidebar or start a new one from a user's profile.</p>
+            <p className="text-body max-w-sm">Select a conversation from the sidebar or start a new one from a user&apos;s profile.</p>
           </div>
         ) : activeConversation ? (
           <>
@@ -908,7 +901,7 @@ export default function MessagesPage() {
                 </div>
               ) : (
                 messages.filter(m => !hiddenMsgIds.has(m.id)).map((msg, i) => {
-                  const isMine = msg.sender_id === currentUser.id;
+                  const isMine = msg.sender_id === currentUser?.id;
                   const showTimestamp = i === 0 || new Date(msg.created_at).getTime() - new Date(messages[i - 1].created_at).getTime() > 5 * 60 * 1000;
                   const isHighlighted = highlightedMsgId === msg.id;
 
@@ -940,7 +933,7 @@ export default function MessagesPage() {
                           }}
                           onTouchStart={(e) => handleTouchStart(msg, e)}
                           onTouchMove={handleTouchMove}
-                          onTouchEnd={() => handleTouchEnd(msg)}
+                          onTouchEnd={(event) => handleTouchEnd(msg, event.timeStamp)}
                           className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-3 text-[15px] leading-relaxed shadow-sm transition-all select-none cursor-pointer ${
                             isHighlighted ? 'ring-2 ring-[#DC2626] scale-[1.01]' : ''
                           } ${
@@ -987,61 +980,8 @@ export default function MessagesPage() {
                                 );
                               })()}
 
-                              {/* Image & Video Render */}
-                              {msg.media_url && (msg.media_type === "image" || msg.media_type === "video") && (
-                                <div className="mb-2 -mx-1 -mt-1 overflow-hidden rounded-xl relative">
-                                  {msg.media_type === "video" ? (
-                                    <video src={msg.media_url} controls className="w-full max-h-64 object-cover" />
-                                  ) : (
-                                    <img src={msg.media_url} alt="Attachment" className="w-full max-h-64 object-cover" />
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Document Render */}
-                              {msg.media_type === "document" && (
-                                <div className={`p-3 rounded-xl border flex items-center gap-3 mb-2 ${
-                                  isMine ? 'bg-white/10 border-white/20 text-white' : 'bg-gray-50 border-border text-heading'
-                                }`}>
-                                  <div className={`p-2.5 rounded-lg shrink-0 ${isMine ? 'bg-white/20' : 'bg-gray-200 text-gray-700'}`}>
-                                    <FileText className="w-6 h-6" />
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <div className="font-medium text-sm truncate">{msg.content || "Document"}</div>
-                                    <div className={`text-xs ${isMine ? 'text-white/70' : 'text-gray-500'} font-mono uppercase mt-0.5`}>
-                                      Document File
-                                    </div>
-                                  </div>
-                                  {msg.media_url && (
-                                    <a
-                                      href={msg.media_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      download
-                                      className={`p-2 rounded-full transition-colors ${
-                                        isMine ? 'hover:bg-white/20 text-white' : 'hover:bg-gray-200 text-gray-600'
-                                      }`}
-                                      title="Download Document"
-                                    >
-                                      <Download className="w-5 h-5" />
-                                    </a>
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Voice Note Audio Render */}
-                              {msg.media_type === "audio" && (
-                                <div className="mb-1 py-1">
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <Mic className="w-4 h-4" />
-                                    <span className="text-xs font-mono uppercase tracking-wider">Voice Note</span>
-                                  </div>
-                                  {msg.media_url ? (
-                                    <audio controls src={msg.media_url} className="w-full max-w-xs h-10 rounded" />
-                                  ) : (
-                                    <div className="text-xs italic">Audio uploading...</div>
-                                  )}
-                                </div>
+                              {(msg.media_type === "image" || msg.media_type === "video" || msg.media_type === "audio" || msg.media_type === "document") && (
+                                <MessageAttachment message={msg} isMine={isMine} />
                               )}
 
                               {/* Poll Render */}
@@ -1050,7 +990,7 @@ export default function MessagesPage() {
                                   const pollData = JSON.parse(msg.content);
                                   const votesObj = pollData.votes || {};
                                   const totalVotes = Object.keys(votesObj).length;
-                                  const myVote = votesObj[currentUser?.id];
+                                  const myVote = currentUser ? votesObj[currentUser.id] : undefined;
 
                                   return (
                                     <div className={`p-3 rounded-xl border flex flex-col gap-3 min-w-[260px] max-w-full ${
@@ -1113,7 +1053,7 @@ export default function MessagesPage() {
                                       </div>
                                     </div>
                                   );
-                                } catch (e) {
+                                } catch {
                                   return <p>{msg.content}</p>;
                                 }
                               })()}
@@ -1146,6 +1086,9 @@ export default function MessagesPage() {
 
             {/* Message Input & Attachment Menu */}
             <div className="p-4 bg-surface border-t border-border shrink-0 pb-safe">
+              {sendError?.conversationId === activeConversationId && (
+                <p role="alert" className="mb-2 text-sm text-red-700">{sendError.message}</p>
+              )}
               {/* Active Reply Preview Bar */}
               {replyingTo && (
                 <div className="mb-3 p-2.5 bg-gray-100 border-l-4 border-[#DC2626] rounded-r-xl flex items-center justify-between animate-in fade-in slide-in-from-bottom-1">
@@ -1195,6 +1138,7 @@ export default function MessagesPage() {
                   </div>
                   <button
                     onClick={cancelMedia}
+                    disabled={isSending}
                     className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center shadow hover:bg-red-600 z-10"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1313,6 +1257,7 @@ export default function MessagesPage() {
                     <button
                       type="button"
                       onClick={() => setShowAttachmentMenu(!showAttachmentMenu)}
+                      disabled={isSending}
                       className={`p-2.5 rounded-full transition-colors shrink-0 ${
                         showAttachmentMenu ? 'bg-gray-200 text-heading' : 'text-gray-500 hover:text-heading hover:bg-gray-100'
                       }`}
@@ -1341,12 +1286,14 @@ export default function MessagesPage() {
                       type="text"
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
+                      disabled={isSending}
                       placeholder={replyingTo ? "Type your reply..." : "Type a message..."}
                       className="flex-1 bg-gray-100 border-none rounded-full px-5 py-2.5 text-sm text-heading focus:outline-none focus:ring-2 focus:ring-accent/50"
                     />
 
                     <button
                       type="submit"
+                      aria-label="Send message"
                       disabled={(!newMessage.trim() && !mediaFile && !mediaType) || isSending}
                       className="p-2.5 rounded-full bg-accent text-white hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                     >
@@ -1518,8 +1465,7 @@ export default function MessagesPage() {
 
             {/* Unsend / Delete for Everyone (If sender & < 1 hour) */}
             {contextMenuMsg.msg.sender_id === currentUser?.id &&
-              !contextMenuMsg.msg.deleted &&
-              (Date.now() - new Date(contextMenuMsg.msg.created_at).getTime()) < 3600000 && (
+              !contextMenuMsg.msg.deleted && (
                 <button
                   onClick={() => handleUnsend(contextMenuMsg.msg)}
                   className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-3 transition-colors border-t border-border mt-1 pt-2"

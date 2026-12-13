@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -59,7 +60,7 @@ export default function ArchivePage() {
       if (commentsError) console.error("Error fetching comments count:", commentsError);
 
       // Fetch saved posts
-      let savedPostsData: any[] = [];
+      let savedPostsData: { post_id: string; collection_id: string }[] = [];
       const { data: fetchSavedData, error: savedError } = await supabase
         .from("saved_posts")
         .select("post_id, collection_id")
@@ -91,8 +92,8 @@ export default function ArchivePage() {
       });
 
       setPosts(mergedPosts as Post[]);
-    } catch (err: any) {
-      console.error("Failed to load archived posts:", err.message);
+    } catch (err) {
+      console.error("Failed to load archived posts:", getErrorMessage(err));
       setPosts([]);
     } finally {
       setLoading(false);

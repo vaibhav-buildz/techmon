@@ -1,33 +1,25 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Hash, TrendingUp } from "lucide-react";
 
 export default function TrendingHashtags() {
-  const [hashtags, setHashtags] = useState<any[]>([]);
+  const [hashtags, setHashtags] = useState<{ id: string; tag: string; post_count: number }[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchTrending = useCallback(async () => {
-    try {
-      setLoading(true);
-      const { data } = await supabase
-        .from("trending_hashtags_view")
-        .select("*")
-        .limit(5);
-
-      setHashtags(data || []);
-    } catch (err) {
-      console.error("Error fetching trending hashtags:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchTrending();
-  }, [fetchTrending]);
+    const controller = new AbortController();
+    void supabase.from("trending_hashtags_view").select("id, tag, post_count").limit(5)
+      .abortSignal(controller.signal).then(({ data, error }) => {
+        if (controller.signal.aborted) return;
+        if (error) console.error("Error fetching trending hashtags:", error);
+        setHashtags(data ?? []);
+        setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   if (loading) {
     return (

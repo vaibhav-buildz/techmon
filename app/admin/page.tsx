@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -75,6 +76,7 @@ export default function AdminPage() {
   const [rf, setRf] = useState<ReportFilter>("pending");
   const lastRf = useRef<ReportFilter>("pending");
   const [reportBusy, setReportBusy] = useState("");
+  const [reportError, setReportError] = useState("");
 
   /* ═══════════════════════════════════════════
      AUTH — runs once
@@ -120,7 +122,7 @@ export default function AdminPage() {
     ]);
     const pc = new Map<string, number>(); pd?.forEach(x => pc.set(x.user_id, (pc.get(x.user_id) || 0) + 1));
     const fc = new Map<string, number>(); fd?.forEach(x => fc.set(x.following_id, (fc.get(x.following_id) || 0) + 1));
-    setUsers(pr.map((u: any) => ({
+    setUsers(pr.map((u) => ({
       id: u.id, name: u.name || "Unknown", username: u.username, avatar_url: u.avatar_url,
       headline: u.headline, email: u.email, created_at: u.created_at,
       is_admin: !!u.is_admin, is_banned: !!u.is_banned,
@@ -136,18 +138,18 @@ export default function AdminPage() {
     if (pf !== "all") query = query.eq("type", pf);
     const { data: raw } = await query;
     if (!raw?.length) { setPosts([]); postsOk.current = true; setPostsLoading(false); return; }
-    const aids = [...new Set(raw.map((r: any) => r.user_id).filter(Boolean))];
+    const aids = [...new Set(raw.map((r) => r.user_id).filter(Boolean))];
     const pm = new Map();
-    if (aids.length) { const { data } = await supabase.from("profiles").select("id,name,avatar_url,headline,username").in("id", aids); data?.forEach((p: any) => pm.set(p.id, p)); }
-    const ids = raw.map((r: any) => r.id);
+    if (aids.length) { const { data } = await supabase.from("profiles").select("id,name,avatar_url,headline,username").in("id", aids); data?.forEach((p) => pm.set(p.id, p)); }
+    const ids = raw.map((r) => r.id);
     const { data: counts } = await supabase.rpc("get_post_counts", { post_ids: ids });
     const lm = new Map<string, number>();
     const cm = new Map<string, number>();
-    counts?.forEach((x: any) => {
+    counts?.forEach((x: { post_id: string; like_count: number; comment_count: number }) => {
       lm.set(x.post_id, Number(x.like_count) || 0);
       cm.set(x.post_id, Number(x.comment_count) || 0);
     });
-    setPosts(raw.map((p: any) => ({
+    setPosts(raw.map((p) => ({
       id: p.id, user_id: p.user_id, type: p.type || "text", content: p.content || "",
       background: p.background, code_lang: p.code_lang, media_url: p.media_url,
       media_type: p.media_type, created_at: p.created_at, archived: !!p.archived,
@@ -162,17 +164,17 @@ export default function AdminPage() {
     setReportsLoading(true);
     const { data: raw } = await supabase.from("reports").select("*").eq("status", rf).order("created_at", { ascending: false });
     if (!raw?.length) { setReports([]); reportsOk.current = true; setReportsLoading(false); return; }
-    const rIds = [...new Set(raw.map((r: any) => r.reporter_id).filter(Boolean))];
+    const rIds = [...new Set(raw.map((r) => r.reporter_id).filter(Boolean))];
     const rm = new Map();
-    if (rIds.length) { const { data } = await supabase.from("profiles").select("id,name,username,avatar_url").in("id", rIds); data?.forEach((p: any) => rm.set(p.id, p)); }
-    const postIds = raw.filter((r: any) => r.target_type === "post").map((r: any) => r.target_id);
-    const commIds = raw.filter((r: any) => r.target_type === "comment").map((r: any) => r.target_id);
-    const userIds = raw.filter((r: any) => r.target_type === "user").map((r: any) => r.target_id);
+    if (rIds.length) { const { data } = await supabase.from("profiles").select("id,name,username,avatar_url").in("id", rIds); data?.forEach((p) => rm.set(p.id, p)); }
+    const postIds = raw.filter((r) => r.target_type === "post").map((r) => r.target_id);
+    const commIds = raw.filter((r) => r.target_type === "comment").map((r) => r.target_id);
+    const userIds = raw.filter((r) => r.target_type === "user").map((r) => r.target_id);
     const pMap = new Map(); const cMap = new Map(); const uMap = new Map();
-    if (postIds.length) { const { data } = await supabase.from("posts").select("id,content").in("id", postIds); data?.forEach((p: any) => pMap.set(p.id, p.content)); }
-    if (commIds.length) { const { data } = await supabase.from("comments").select("id,content").in("id", commIds); data?.forEach((c: any) => cMap.set(c.id, c.content)); }
-    if (userIds.length) { const { data } = await supabase.from("profiles").select("id,name,username").in("id", userIds); data?.forEach((u: any) => uMap.set(u.id, `${u.name}${u.username ? ` (@${u.username})` : ""}`)); }
-    setReports(raw.map((r: any) => ({
+    if (postIds.length) { const { data } = await supabase.from("posts").select("id,content").in("id", postIds); data?.forEach((p) => pMap.set(p.id, p.content)); }
+    if (commIds.length) { const { data } = await supabase.from("comments").select("id,content").in("id", commIds); data?.forEach((c) => cMap.set(c.id, c.content)); }
+    if (userIds.length) { const { data } = await supabase.from("profiles").select("id,name,username").in("id", userIds); data?.forEach((u) => uMap.set(u.id, `${u.name}${u.username ? ` (@${u.username})` : ""}`)); }
+    setReports(raw.map((r) => ({
       id: r.id, reporter_id: r.reporter_id, target_id: r.target_id, target_type: r.target_type,
       reason: r.reason || "No reason", status: r.status, created_at: r.created_at,
       reporter: rm.get(r.reporter_id) || { name: "System" },
@@ -210,7 +212,11 @@ export default function AdminPage() {
     if (id === myId) return alert("Can't modify yourself.");
     if (!confirm(ban ? "Unban this user?" : "Ban this user?")) return;
     setBusy(id);
-    await supabase.from("profiles").update({ is_banned: !ban }).eq("id", id);
+    const { error } = await supabase.rpc("set_profile_moderation", { target_profile: id, banned_status: !ban });
+    if (error) {
+      setBusy("");
+      return alert("Could not update the ban status for this account.");
+    }
     setUsers(p => p.map(u => u.id === id ? { ...u, is_banned: !ban } : u));
     setBusy("");
   };
@@ -219,7 +225,11 @@ export default function AdminPage() {
     if (id === myId) return alert("Can't modify yourself.");
     if (!confirm(isAdm ? "Remove admin?" : "Grant admin?")) return;
     setBusy(id);
-    await supabase.from("profiles").update({ is_admin: !isAdm }).eq("id", id);
+    const { error } = await supabase.rpc("set_profile_moderation", { target_profile: id, admin_status: !isAdm });
+    if (error) {
+      setBusy("");
+      return alert("Could not update the admin role for this account.");
+    }
     setUsers(p => p.map(u => u.id === id ? { ...u, is_admin: !isAdm } : u));
     setBusy("");
   };
@@ -234,8 +244,14 @@ export default function AdminPage() {
 
   const dismissReport = async (id: string) => {
     setReportBusy(id);
-    await supabase.from("reports").update({ status: "dismissed" }).eq("id", id);
-    setReports(p => p.filter(r => r.id !== id));
+    setReportError("");
+    const { error } = await supabase.from("reports").update({ status: "dismissed" })
+      .eq("id", id).eq("status", "pending").select("id").single();
+    if (error) {
+      setReportError("Could not dismiss the report. Refresh or try again.");
+    } else {
+      setReports(p => p.filter(r => r.id !== id));
+    }
     setReportBusy("");
   };
 
@@ -244,7 +260,11 @@ export default function AdminPage() {
       if (r.target_id === myId) return alert("Can't modify yourself.");
       if (!confirm("Ban this reported user account?")) return;
       setReportBusy(r.id);
-      await supabase.from("profiles").update({ is_banned: true }).eq("id", r.target_id);
+      const { error } = await supabase.rpc("set_profile_moderation", { target_profile: r.target_id, banned_status: true });
+      if (error) {
+        setReportBusy("");
+        return alert("Could not ban the reported account.");
+      }
       setUsers(p => p.map(u => u.id === r.target_id ? { ...u, is_banned: true } : u));
       await supabase.from("reports").update({ status: "reviewed" }).eq("id", r.id);
       setReports(p => p.filter(x => x.id !== r.id));
@@ -287,7 +307,7 @@ export default function AdminPage() {
 
   const isLoading = (tab === "overview" && statsLoading) || (tab === "users" && usersLoading) || (tab === "posts" && postsLoading) || (tab === "reports" && reportsLoading);
 
-  const tabs: { id: Tab; label: string; icon: any; count?: number }[] = [
+  const tabs: { id: Tab; label: string; icon: LucideIcon; count?: number }[] = [
     { id: "overview", label: "Overview", icon: BarChart3 },
     { id: "users", label: "Users", icon: Users, count: users.length || undefined },
     { id: "posts", label: "Posts", icon: FileText, count: posts.length || undefined },
@@ -413,7 +433,7 @@ export default function AdminPage() {
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2.5">
                                 <div className="w-7 h-7 rounded-full border border-border bg-background flex items-center justify-center overflow-hidden shrink-0 text-[10px] font-bold font-mono text-heading">
-                                  {u.avatar_url ? <img src={u.avatar_url} className="w-full h-full object-cover" /> : u.name[0]}
+                                  {u.avatar_url ? <img alt="" src={u.avatar_url} className="w-full h-full object-cover" /> : u.name[0]}
                                 </div>
                                 <div className="min-w-0">
                                   <div className="font-semibold text-heading truncate flex items-center gap-1.5">
@@ -494,7 +514,7 @@ export default function AdminPage() {
                         <div className="flex-1 min-w-0 space-y-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <div className="w-6 h-6 rounded-full border border-border overflow-hidden shrink-0 bg-background flex items-center justify-center text-[9px] font-bold font-mono">
-                              {p.profiles?.avatar_url ? <img src={p.profiles.avatar_url} className="w-full h-full object-cover" /> : (p.profiles?.name?.[0] || "U")}
+                              {p.profiles?.avatar_url ? <img alt="" src={p.profiles.avatar_url} className="w-full h-full object-cover" /> : (p.profiles?.name?.[0] || "U")}
                             </div>
                             <span className="text-xs font-semibold text-heading">{p.profiles?.name}</span>
                             {p.profiles?.username && <span className="text-[10px] font-mono text-muted">@{p.profiles.username}</span>}
@@ -503,7 +523,7 @@ export default function AdminPage() {
                             <span className="text-[10px] font-mono text-muted ml-auto">{new Date(p.created_at).toLocaleDateString()}</span>
                           </div>
                           <p className="text-xs text-body line-clamp-2 leading-relaxed">{p.content || <span className="italic text-muted">[No text]</span>}</p>
-                          {p.media_url && <img src={p.media_url} className="w-20 h-14 object-cover border border-border" />}
+                          {p.media_url && <img alt="Post attachment" src={p.media_url} className="w-20 h-14 object-cover border border-border" />}
                           <div className="flex gap-3 text-[10px] font-mono text-muted">
                             <span className="flex items-center gap-1"><Heart className="w-3 h-3 text-red-400" />{p.likeCount}</span>
                             <span className="flex items-center gap-1"><MessageCircle className="w-3 h-3 text-accent" />{p.commentCount}</span>
@@ -543,10 +563,11 @@ export default function AdminPage() {
                   <span className="ml-auto text-[11px] font-mono text-muted">{reports.length} {rf}</span>
                 </div>
 
+                {reportError && <p role="alert" className="text-sm text-red-700">{reportError}</p>}
                 {reports.length === 0 ? <Empty msg={`No ${rf} reports`} /> : (
                   <div className="space-y-2">
                     {reports.map(r => (
-                      <div key={r.id} className="bg-surface border border-border p-4 flex gap-4 items-start shadow-editorial hover:border-heading/30 transition-colors">
+                      <article key={r.id} aria-label={`Report #${r.id.slice(0, 8)}`} className="bg-surface border border-border p-4 flex gap-4 items-start shadow-editorial hover:border-heading/30 transition-colors">
                         <div className="flex-1 min-w-0 space-y-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-[10px] font-mono font-bold text-red-600 flex items-center gap-1">
@@ -571,7 +592,7 @@ export default function AdminPage() {
                             <Btn onClick={() => nukeReport(r)} disabled={reportBusy === r.id} variant="red" loading={reportBusy === r.id} label={r.target_type === "user" ? "Ban User" : "Delete"} icon={r.target_type === "user" ? Ban : Trash2} />
                           </div>
                         )}
-                      </div>
+                      </article>
                     ))}
                   </div>
                 )}
@@ -589,7 +610,7 @@ export default function AdminPage() {
    ════════════════════════════════════════════════════════ */
 
 function Stat({ label, val, icon: Icon, accent, danger }: {
-  label: string; val: number; icon: any; accent?: boolean; danger?: boolean;
+  label: string; val: number; icon: LucideIcon; accent?: boolean; danger?: boolean;
 }) {
   return (
     <div className="bg-surface border border-border p-4 shadow-editorial hover-lift">
@@ -612,7 +633,7 @@ function Badge({ text, color }: { text: string; color: "accent" | "red" | "yello
 }
 
 function Btn({ onClick, disabled, variant, loading, label, icon: Icon }: {
-  onClick: () => void; disabled: boolean; variant: "red" | "green" | "accent" | "muted"; loading: boolean; label: string; icon?: any;
+  onClick: () => void; disabled: boolean; variant: "red" | "green" | "accent" | "muted"; loading: boolean; label: string; icon?: LucideIcon;
 }) {
   const v = {
     red: "bg-red-50 text-red-600 border-red-200 hover:bg-red-600 hover:text-white",

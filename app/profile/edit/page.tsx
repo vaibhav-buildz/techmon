@@ -1,5 +1,7 @@
 "use client";
 
+import { useUsernameAvailability } from "@/lib/useUsernameAvailability";
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -19,9 +21,6 @@ export default function EditProfilePage() {
   // Form state
   const [username, setUsername] = useState("");
   const [originalUsername, setOriginalUsername] = useState("");
-  const [checkingUsername, setCheckingUsername] = useState(false);
-  const [usernameStatus, setUsernameStatus] = useState<"available" | "taken" | "invalid" | null>(null);
-  const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [headline, setHeadline] = useState("");
@@ -71,8 +70,8 @@ export default function EditProfilePage() {
           setAvatarUrl(profile.avatar_url || "");
           setResumeUrl(profile.resume_url || "");
         }
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err) {
+        setError(getErrorMessage(err));
       } finally {
         setLoading(false);
       }
@@ -81,59 +80,7 @@ export default function EditProfilePage() {
     fetchUserAndProfile();
   }, [router]);
 
-  // Debounced username availability check
-  useEffect(() => {
-    if (!username.trim()) {
-      setUsernameStatus(null);
-      setUsernameMessage(null);
-      setCheckingUsername(false);
-      return;
-    }
-
-    if (username.length < 3) {
-      setUsernameStatus("invalid");
-      setUsernameMessage("Username must be at least 3 characters");
-      setCheckingUsername(false);
-      return;
-    }
-
-    if (username === originalUsername) {
-      setUsernameStatus("available");
-      setUsernameMessage("This is your current username");
-      setCheckingUsername(false);
-      return;
-    }
-
-    setCheckingUsername(true);
-    setUsernameStatus(null);
-    setUsernameMessage(null);
-
-    const timer = setTimeout(async () => {
-      try {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("username", username)
-          .neq("id", userId || "");
-
-        if (error) throw error;
-
-        if (data && data.length > 0) {
-          setUsernameStatus("taken");
-          setUsernameMessage("Username is taken");
-        } else {
-          setUsernameStatus("available");
-          setUsernameMessage("Username is available");
-        }
-      } catch (err) {
-        console.error("[EditProfile] Error checking username:", err);
-      } finally {
-        setCheckingUsername(false);
-      }
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [username, originalUsername, userId]);
+  const { usernameStatus, usernameMessage, checkingUsername } = useUsernameAvailability(username, userId, originalUsername);
 
   const handleUsernameChange = (val: string) => {
     const sanitized = val.toLowerCase().replace(/[^a-z0-9_]/g, "");
@@ -163,8 +110,8 @@ export default function EditProfilePage() {
 
       const { data } = supabase.storage.from("avatars").getPublicUrl(filePath);
       setAvatarUrl(data.publicUrl);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setUploadingAvatar(false);
     }
@@ -201,8 +148,8 @@ export default function EditProfilePage() {
       if (userId) {
         await supabase.from("profiles").update({ resume_url: publicUrl }).eq("id", userId);
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setUploadingResume(false);
     }
@@ -218,7 +165,7 @@ export default function EditProfilePage() {
         await supabase.storage.from("resumes").remove([`${userId}/resume.pdf`]);
         await supabase.from("profiles").update({ resume_url: null }).eq("id", userId);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[EditProfile] Error removing resume:", err);
     } finally {
       setUploadingResume(false);
@@ -263,8 +210,8 @@ export default function EditProfilePage() {
       if (error) throw error;
 
       router.push(`/profile/${username.trim()}`);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err));
       setSubmitting(false);
     }
   };

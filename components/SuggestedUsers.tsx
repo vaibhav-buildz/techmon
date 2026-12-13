@@ -1,5 +1,6 @@
 "use client";
 
+import type { UserProfile } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -18,15 +19,12 @@ export default function SuggestedUsers({
   limit = 5,
   excludeProfileId,
 }: Props) {
-  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
-  const fetchSuggestions = useCallback(async () => {
-    try {
-      setLoading(true);
-      
-      let excludeIds = currentUserId ? [currentUserId] : [];
+  const fetchSuggestions = useCallback(async (): Promise<UserProfile[]> => {
+    const excludeIds = currentUserId ? [currentUserId] : [];
       if (excludeProfileId && !excludeIds.includes(excludeProfileId)) {
         excludeIds.push(excludeProfileId);
       }
@@ -57,21 +55,24 @@ export default function SuggestedUsers({
       }
 
       const { data } = await query;
-      setSuggestions(data || []);
-    } catch (err) {
-      console.error("Error fetching suggestions:", err);
-    } finally {
-      setLoading(false);
-    }
+      return data || [];
   }, [currentUserId, limit, excludeProfileId]);
 
   useEffect(() => {
-    fetchSuggestions();
+    let active = true;
+    void fetchSuggestions().then((rows) => {
+      if (active) setSuggestions(rows);
+    }).catch((error: unknown) => {
+        if (active) console.error("Error fetching suggested users:", error);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [fetchSuggestions]);
 
   const handleFollow = async (targetId: string) => {
     if (!currentUserId) {
-      window.location.href = "/login";
+      window.location.assign(new URL("/login", window.location.origin));
       return;
     }
     try {
@@ -120,7 +121,7 @@ export default function SuggestedUsers({
       <div className={layout === "horizontal" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" : "space-y-4"}>
         {suggestions.map((profile) => (
           <div key={profile.id} className="flex items-center justify-between gap-2 p-1.5 hover:bg-gray-50/80 transition-colors">
-            <Link href={`/profile/${(profile as any).username || profile.id}`} className="flex items-center gap-3 min-w-0 group flex-1">
+            <Link href={`/profile/${profile.username || profile.id}`} className="flex items-center gap-3 min-w-0 group flex-1">
               {profile.avatar_url ? (
                 <img src={profile.avatar_url} alt="Profile" className="w-9 h-9 rounded-full object-cover shrink-0 border border-border group-hover:opacity-90 transition-opacity" />
               ) : (

@@ -1,0 +1,85 @@
+# Final test report
+
+Audit date: 12 December 2026, IST. Candidate branch: `testing/production-readiness`. Production baseline: `f364650`.
+
+| Check | Result |
+| --- | --- |
+| Node API cases | 5 passed |
+| Embedded PostgreSQL | 19 case IDs across 3 SQL test groups passed |
+| TypeScript | Passed |
+| Production build with synthetic settings | Passed |
+| npm dependency audit | Passed, 0 findings |
+| ESLint | Failed, 211 errors and 113 warnings |
+| Public smoke on the active Vercel domain | 5 passed |
+| Public smoke on the supplied URL | 5 failed with 404 `DEPLOYMENT_NOT_FOUND` |
+| Chromium, Firefox and WebKit | 48 passed across three browser engines and two viewport sizes, 8 cases per project |
+| Hosted Supabase catalog | Metadata reviewed, no hosted mutation |
+| Authenticated Supabase integration | Blocked by lack of a running disposable Supabase stack |
+| GitHub Actions and isolated preview | Workflow committed. Authenticated preview verification and rollback rehearsal remain blocked. |
+
+The matrix tracks 38 feature groups. 14 feature groups had an executed check that passed in its stated scope, 22 were blocked, and 2 were not applicable. State-dependent feature flows need dedicated backend fixtures and run-specific production permissions. Route reachability is counted only where the stated feature check concerns HTTP reachability.
+
+The final case count is **82 executed, 77 passed, 5 failed and 0 skipped**. This total counts SQL fixture case IDs and browser-project instances. The five failures came from the supplied production alias. The lint command result is tracked separately from case totals. A recent 30-minute Vercel runtime error/fatal query returned no grouped records for the production deployment. Its retention window does not establish overall runtime health.
+
+The tracker contains 18 issue groups, including 10 candidate fixes verified in their stated local scope and 8 open groups. Group status describes the evidence listed in the tracker. Candidate changes do not alter the existing production release. See [performance evidence](PERFORMANCE_REPORT.md), [release gates](RELEASE_READINESS_REPORT.md) and [the verification matrix](FEATURE_TEST_MATRIX.md).
+
+## Phase 2 final local run
+
+| Check | Unique scenarios | Executions | Result |
+| --- | ---: | ---: | --- |
+| Node cron/API checks | 6 | 6 | Passed |
+| Embedded PostgreSQL case IDs | 19 | 19 | Passed |
+| Actual local Supabase service scenarios | 12 | 12 | Passed |
+| Public Playwright workflows | 8 | 48 | Passed in Chromium, Firefox and WebKit at two viewport sizes |
+| Authenticated Playwright workflows | 4 | 24 | Passed in the same six configurations |
+| Canonical production HTTPS smoke | 5 | 5 | Passed |
+| Total | 54 | 114 | 114 passed, 0 failed, 0 skipped |
+
+These totals use the final successful local runs and exclude earlier failing attempts. The authenticated Windows browser run logged a libuv shutdown assertion after reporting all cases passed. The command exited successfully. GitHub Actions provides a Linux check.
+
+ESLint reported 0 errors and 54 individually documented image warnings. TypeScript, the build and npm audit passed. The application database restore reproduced 26 tables, all 12 migration-history entries and the story-cleanup and poll routines. Production still serves the earlier commit `f364650`. The PR remains in draft. Complete hosted Preview isolation, live OAuth, hosted database rollout and full feature coverage remain open.
+
+## Group membership removal milestone
+
+- The candidate adds a forward migration for group membership removal. A member can leave, moderators can remove ordinary members, and other administrators cannot remove the group creator. The UI updates its membership display after the database confirms a deletion.
+- All 13 isolated Supabase integration scenarios passed, including INT-13 for private membership and role boundaries. The new authenticated browser scenario passed in six Chromium, Firefox and WebKit configurations. TypeScript, the production build, embedded SQL tests and lint passed. Lint retains 54 documented image warnings.
+- Vercel's two latest production records were sourced from `master`. The migration and browser checks ran against the disposable local project. Hosted Preview isolation and the earlier release gates remain open.
+
+## Direct messaging milestone
+
+- Two disposable users signed in from separate browser contexts. The sender started the conversation from the recipient's profile and sent a text message using the accessible Send message button. The recipient saw it without reloading, and the local Data API confirmed the persisted read flag.
+- The direct-message workflow is one unique scenario with six successful executions across desktop and mobile Chromium, Firefox and WebKit. It covers live text delivery and the stored read state. Attachment lifecycle, live notification latency and hosted Realtime are still separate checks.
+- The full authenticated browser rerun passed all 36 executions across six unique scenarios. This count includes the six messaging executions above. All 13 Supabase integrations, six Node tests and 19 embedded SQL case IDs passed. The build and TypeScript checks passed, and lint returned zero errors with 54 documented warnings.
+
+### Message index migration
+
+The disposable database applied migration `20261212164021` and the resulting B-tree definition matched the measured query plan. All 14 normalized migration checksums matched the manifest. The 13 integration scenarios and six messaging browser instances passed again after the migration. These are reruns of the scenarios above. See the [query-plan comparison](PERFORMANCE_REPORT.md#direct-message-query-plans).
+
+## Phase 3 Auth, profile and recovery milestone
+
+- Eleven unique authenticated workflows passed in six Chromium, Firefox and WebKit configurations, for 66 executions. Five added scenarios cover local Auth callback, invalid recovery, refresh rejection after revocation, cross-account profile and follow state, and portfolio lifecycle. The existing recovery test also verifies old credentials fail and the replacement password succeeds.
+- Production build, TypeScript, six Node tests and all 19 embedded SQL cases passed. ESLint returned zero errors and 48 documented dynamic-image warnings after switching six first-party logos to Image.
+- The offline restore recovered all 14 migration records, a synthetic Auth account and verified password hash, its post, Storage metadata and matching object bytes. See [catalog and recovery](DATABASE_AUDIT.md#phase-3-catalog-and-recovery) for method and scope.
+
+### Phase 3 candidate verification
+
+| Check | Unique scenarios or case IDs | Executions | Result |
+| --- | ---: | ---: | --- |
+| Public Playwright | 8 | 48 | Passed on three browsers and two viewport sizes against an unused, intercepted synthetic API origin. |
+| Authenticated Playwright | 16 | 96 | Passed across the same configurations, including note, group, job application, attachment retry and moderation workflows. |
+| Actual local Supabase integrations | 14 | 14 | Passed, including mixed public/private group counts and private Realtime subscription isolation with a control message. |
+| Node tests | 6 | 6 | Passed. |
+| Embedded PostgreSQL | 19 | 19 | Passed across three SQL groups. |
+| Canonical production public smoke | 5 | 5 | Passed. |
+
+The latest figures replace their earlier Phase 3 equivalents. Production build and TypeScript passed. npm audit reported zero findings. Lint reported zero errors and 48 warnings, with each warning mapped to a current source location. All 15 migration checksum entries matched. Real Auth sign-in and a Storage HTTP download passed against the separate restored database through migration 14. Migration 15 passed on the source test stack. Production still serves `f364650`.
+
+An earlier Linux WebKit-mobile run timed out while waiting for a specific browser refresh request. The stale-session test now verifies the revoked token directly against local Auth and checks browser redirection after expiring the cached session immediately before initialization.
+
+### Account switching and story milestone
+
+Two additional authenticated scenarios each passed in all six browser configurations. One uses the account switcher to add a second account, returns to the first account, and verifies ownership controls on both profiles. The other publishes an image story through the browser, verifies the follower's recorded view and image rendering, then checks that the expired story is absent after reloading. Expiry was set on the isolated fixture to avoid waiting 24 hours. Together with the previous full run, this covers 18 unique authenticated workflows and 108 executions. The additional cases were run separately, and earlier spot checks are excluded from the count.
+
+### Group-count concurrency follow-up
+
+The group directory regression reproduced the database timeout on the restarted local stack under concurrent browser load. Migration 16 passed three targeted retries and the full 14-scenario integration suite during browser activity. The same regression continued to verify exact public counts and hide private groups from outsiders. See the [performance report](PERFORMANCE_REPORT.md#phase-3-local-api-and-browser-measurements).

@@ -47,27 +47,15 @@ type Props = {
 export default function SkillsAutocomplete({ skills, onChange }: Props) {
   const [inputValue, setInputValue] = useState("");
   const [isFocused, setIsFocused] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (inputValue.trim()) {
-      const lowerInput = inputValue.toLowerCase();
-      const matched = PREDEFINED_SKILLS.filter(
-        (skill) =>
-          skill.toLowerCase().includes(lowerInput) &&
-          !skills.some(s => s.toLowerCase() === skill.toLowerCase())
-      ).slice(0, 8);
-      setSuggestions(matched);
-      setHighlightIndex(-1);
-    } else {
-      setSuggestions([]);
-      setHighlightIndex(-1);
-    }
-  }, [inputValue, skills]);
+  const search = inputValue.trim().toLowerCase();
+  const suggestions = search ? PREDEFINED_SKILLS.filter(skill =>
+    skill.toLowerCase().includes(search) && !skills.some(saved => saved.toLowerCase() === skill.toLowerCase())
+  ).slice(0, 8) : [];
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -96,7 +84,6 @@ export default function SkillsAutocomplete({ skills, onChange }: Props) {
       onChange([...skills, trimmed]);
     }
     setInputValue("");
-    setSuggestions([]);
     setHighlightIndex(-1);
   };
 
@@ -125,7 +112,7 @@ export default function SkillsAutocomplete({ skills, onChange }: Props) {
       addSkill(inputValue);
     } else if (e.key === "Escape" && dropdownOpen) {
       e.preventDefault();
-      setSuggestions([]);
+      setIsFocused(false);
       setHighlightIndex(-1);
     } else if (e.key === "Backspace" && inputValue === "" && skills.length > 0) {
       removeSkill(skills.length - 1);
@@ -155,12 +142,13 @@ export default function SkillsAutocomplete({ skills, onChange }: Props) {
             ref={inputRef}
             type="text"
             value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
+            onChange={(e) => { setInputValue(e.target.value); setHighlightIndex(-1); setIsFocused(true); }}
             onKeyDown={handleKeyDown}
             onFocus={() => setIsFocused(true)}
             className="flex-1 bg-transparent border-none focus:outline-none text-sm placeholder-gray-400 min-w-[120px] font-mono"
             placeholder={skills.length === 0 ? "e.g. React, TypeScript..." : ""}
             role="combobox"
+              aria-controls={isFocused && suggestions.length > 0 ? "skill-suggestions" : undefined}
             aria-expanded={isFocused && suggestions.length > 0}
             aria-activedescendant={highlightIndex >= 0 ? `skill-option-${highlightIndex}` : undefined}
           />
@@ -170,7 +158,7 @@ export default function SkillsAutocomplete({ skills, onChange }: Props) {
         {isFocused && suggestions.length > 0 && (
           <div
             ref={listRef}
-            role="listbox"
+            id="skill-suggestions" role="listbox"
             className="absolute z-10 w-full mt-1 bg-surface border border-border rounded-lg shadow-lg overflow-y-auto max-h-60 animate-fade-in"
           >
             {suggestions.map((suggestion, idx) => (

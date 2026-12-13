@@ -25,7 +25,11 @@ type Props = {
   onCountChange?: () => void;
 };
 
-export default function FollowListModal({
+export default function FollowListModal(props: Props) {
+  return props.isOpen ? <FollowListModalContent {...props} /> : null;
+}
+
+function FollowListModalContent({
   isOpen,
   onClose,
   type,
@@ -39,14 +43,10 @@ export default function FollowListModal({
   const [error, setError] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    if (!profileId) return;
-    try {
-      setLoading(true);
-      setError(null);
-
-      // 1. Fetch from follows table
-      let followRows: any[] = [];
+  const fetchUsers = useCallback(async (): Promise<ProfileListItem[]> => {
+    if (!profileId) return [];
+    // 1. Fetch from follows table
+      let followRows: { follower_id?: string; following_id?: string }[] = [];
       if (type === "followers") {
         const { data, error } = await supabase
           .from("follows")
@@ -68,8 +68,7 @@ export default function FollowListModal({
       );
 
       if (targetIds.length === 0) {
-        setUsers([]);
-        return;
+        return [];
       }
 
       // 2. Fetch profiles
@@ -81,7 +80,7 @@ export default function FollowListModal({
       if (profilesError) throw profilesError;
 
       // 3. If viewing own followers list, check who we follow back
-      let followingSet = new Set<string>();
+      const followingSet = new Set<string>();
       if (isOwner && type === "followers" && currentUserId) {
         const { data: myFollowing } = await supabase
           .from("follows")
@@ -99,19 +98,20 @@ export default function FollowListModal({
         isFollowingBack: isOwner && type === "followers" ? followingSet.has(p.id) : undefined,
       }));
 
-      setUsers(mappedUsers);
-    } catch (err: any) {
-      console.error(`Error fetching ${type}:`, err);
-      setError(`Failed to load ${type}.`);
-    } finally {
-      setLoading(false);
-    }
+      return mappedUsers;
   }, [profileId, type, isOwner, currentUserId]);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchUsers();
-    }
+    if (!isOpen) return;
+    let active = true;
+    void fetchUsers().then((rows) => {
+      if (active) setUsers(rows);
+    }).catch(() => {
+        if (active) setError("Failed to load members.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [isOpen, fetchUsers]);
 
   if (!isOpen) return null;
@@ -147,7 +147,7 @@ export default function FollowListModal({
       );
 
       if (onCountChange) onCountChange();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error following user:", err);
       alert("Failed to follow user. Please try again.");
     } finally {
@@ -179,7 +179,7 @@ export default function FollowListModal({
       }
 
       if (onCountChange) onCountChange();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Error unfollowing user:", err);
       alert("Failed to unfollow user. Please try again.");
     } finally {

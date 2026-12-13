@@ -1,30 +1,16 @@
 "use client";
 
+import type { User } from "@supabase/supabase-js";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import CreatePostModal from "./CreatePostModal";
 import CameraCaptureModal from "./CameraCaptureModal";
 import SearchModal from "./SearchModal";
 import NotificationsPanel from "./NotificationsPanel";
-import { 
-  House, 
-  Clapperboard, 
-  MessageCircle, 
-  Search, 
-  Heart, 
-  PlusSquare,
-  Plus,
-  CircleUserRound,
-  Camera,
-  SquarePen,
-  Briefcase,
-  Users2,
-  Image as ImageIcon,
-  StickyNote,
-} from "lucide-react";
-
+import { House, Clapperboard, MessageCircle, Search, Heart, PlusSquare, Plus, CircleUserRound, Camera, Briefcase, Users2, Image as ImageIcon, StickyNote } from "lucide-react";
 
 type UserProfile = {
   id: string;
@@ -35,13 +21,12 @@ type UserProfile = {
 };
 
 type Props = {
-  user: any;
+  user: User | null;
   profile: UserProfile | null;
 };
 
 export default function TopNavbar({ user, profile }: Props) {
   const pathname = usePathname();
-  const router = useRouter();
   
   // Modals state
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
@@ -52,8 +37,6 @@ export default function TopNavbar({ user, profile }: Props) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [createPostInitialType, setCreatePostInitialType] = useState<"note" | "media">("media");
-
-
 
   useEffect(() => {
     if (!user) return;
@@ -118,7 +101,6 @@ export default function TopNavbar({ user, profile }: Props) {
     };
   }, [user]);
 
-
   const navItems = [
     { label: "Home", icon: House, href: "/" },
     { label: "Search", icon: Search, onClick: () => setIsSearchModalOpen(true) },
@@ -140,6 +122,34 @@ export default function TopNavbar({ user, profile }: Props) {
 
   const bottomNavItems = navItems.filter(item => ["Home", "Search", "Create", "Notifications", "Profile"].includes(item.label));
 
+  const createChoices = [
+    { label: "Post", description: "Photo or Video", icon: ImageIcon, type: "media" as const },
+    { label: "Note", description: "Text & color canvas", icon: StickyNote, type: "note" as const },
+    { label: "Story", description: "24-hour dispatch", icon: Camera },
+  ].map(({ label, description, icon: Icon, type }) => (
+    <button
+      key={label}
+      onClick={() => {
+        setIsCreateMenuOpen(false);
+        if (type) {
+          setCreatePostInitialType(type);
+          setIsCreateModalOpen(true);
+        } else {
+          setIsStoryModalOpen(true);
+        }
+      }}
+      className="w-full px-4 py-3 text-left hover:bg-gray-100/70 flex items-center gap-3 transition-all group"
+    >
+      <span className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0 group-hover:scale-105 transition-transform">
+        <Icon className="w-4 h-4" />
+      </span>
+      <span>
+        <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-heading group-hover:text-accent transition-colors">{label}</span>
+        <span className="block text-[10px] text-muted font-sans">{description}</span>
+      </span>
+    </button>
+  ));
+
   return (
     <>
       {/* Fixed Top Navbar */}
@@ -149,7 +159,7 @@ export default function TopNavbar({ user, profile }: Props) {
         <div className="flex items-center">
           <Link href="/" className="flex items-center gap-2.5 group">
             <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center p-1 group-hover:bg-accent/20 group-hover:scale-105 transition-all">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-full h-full object-contain" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-full h-full object-contain" />
             </div>
             <span className="text-2xl md:text-3xl font-heading font-bold tracking-tight text-heading group-hover:text-accent transition-colors">
               Techmon
@@ -217,55 +227,7 @@ export default function TopNavbar({ user, profile }: Props) {
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setIsCreateMenuOpen(false)} />
                       <div className="absolute right-0 mt-2 w-56 bg-surface/95 backdrop-blur-md border border-border shadow-xl rounded-xl z-50 py-1.5 divide-y divide-border animate-in fade-in zoom-in-95 duration-150">
-                        <button
-                          onClick={() => {
-                            setIsCreateMenuOpen(false);
-                            setCreatePostInitialType("media");
-                            setIsCreateModalOpen(true);
-                          }}
-                          className="w-full px-4 py-3 text-left hover:bg-gray-100/70 flex items-center gap-3 transition-all group"
-                        >
-                          <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0 group-hover:scale-105 transition-transform">
-                            <ImageIcon className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-heading group-hover:text-accent transition-colors">Post</div>
-                            <div className="text-[10px] text-muted font-sans">Photo or Video</div>
-                          </div>
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setIsCreateMenuOpen(false);
-                            setCreatePostInitialType("note");
-                            setIsCreateModalOpen(true);
-                          }}
-                          className="w-full px-4 py-3 text-left hover:bg-gray-100/70 flex items-center gap-3 transition-all group"
-                        >
-                          <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0 group-hover:scale-105 transition-transform">
-                            <StickyNote className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-heading group-hover:text-accent transition-colors">Note</div>
-                            <div className="text-[10px] text-muted font-sans">Text & color canvas</div>
-                          </div>
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setIsCreateMenuOpen(false);
-                            setIsStoryModalOpen(true);
-                          }}
-                          className="w-full px-4 py-3 text-left hover:bg-gray-100/70 flex items-center gap-3 transition-all group"
-                        >
-                          <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0 group-hover:scale-105 transition-transform">
-                            <Camera className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-heading group-hover:text-accent transition-colors">Story</div>
-                            <div className="text-[10px] text-muted font-sans">24-hour dispatch</div>
-                          </div>
-                        </button>
+                        {createChoices}
                       </div>
                     </>
                   )}
@@ -340,11 +302,19 @@ export default function TopNavbar({ user, profile }: Props) {
             }
 
             return (
-              <button key={item.label} onClick={item.onClick} className="flex-1 flex justify-center">
+              <button key={item.label} aria-label={item.label} onClick={item.onClick} className="flex-1 flex justify-center">
                 {content}
               </button>
             );
           })}
+          {isCreateMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsCreateMenuOpen(false)} />
+              <div className="absolute bottom-full left-1/2 z-50 mb-2 w-56 -translate-x-1/2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface py-1.5 shadow-xl">
+                {createChoices}
+              </div>
+            </>
+          )}
         </nav>
       )}
 

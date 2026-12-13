@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, X, Users, Frown } from "lucide-react";
+import { Search, X, Frown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 
@@ -18,7 +18,11 @@ type Props = {
   onClose: () => void;
 };
 
-export default function SearchModal({ isOpen, onClose }: Props) {
+export default function SearchModal(props: Props) {
+  return props.isOpen ? <SearchModalContent {...props} /> : null;
+}
+
+function SearchModalContent({ isOpen, onClose }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProfileResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -26,13 +30,8 @@ export default function SearchModal({ isOpen, onClose }: Props) {
   
   // Debounce logic
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
+    if (!query.trim()) return;
+    let active = true;
     const timeoutId = setTimeout(async () => {
       try {
         const { data, error } = await supabase
@@ -42,7 +41,7 @@ export default function SearchModal({ isOpen, onClose }: Props) {
           .limit(10);
           
         if (error) throw error;
-        setResults(data || []);
+        if (active) setResults(data || []);
       } catch (err) {
         console.error("Search error:", err);
         setResults([]);
@@ -51,7 +50,10 @@ export default function SearchModal({ isOpen, onClose }: Props) {
       }
     }, 300);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      active = false;
+      clearTimeout(timeoutId);
+    };
   }, [query]);
 
   // Handle escape key
@@ -65,13 +67,11 @@ export default function SearchModal({ isOpen, onClose }: Props) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Reset query on open
-  useEffect(() => {
-    if (isOpen) {
-      setQuery("");
-      setResults([]);
-    }
-  }, [isOpen]);
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    setResults([]);
+    setLoading(Boolean(value.trim()));
+  };
 
   if (!isOpen) return null;
 
@@ -89,13 +89,13 @@ export default function SearchModal({ isOpen, onClose }: Props) {
             type="text"
             autoFocus
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => changeQuery(e.target.value)}
             placeholder="Search developers by name or @username..."
             className="w-full bg-transparent text-heading placeholder-gray-400 focus:outline-none text-base font-medium"
           />
           {query && (
             <button 
-              onClick={() => setQuery("")}
+              onClick={() => changeQuery("")}
               className="p-1 rounded-full hover:bg-gray-100 text-gray-400 hover:text-heading transition-colors"
             >
               <X className="w-4 h-4" />
@@ -117,7 +117,7 @@ export default function SearchModal({ isOpen, onClose }: Props) {
           ) : results.length === 0 ? (
             <div className="p-12 text-center text-gray-500 text-sm flex flex-col items-center gap-3">
               <Frown className="w-8 h-8 text-gray-300" />
-              <p>No results found for "{query}"</p>
+              <p>No results found for &quot;{query}&quot;</p>
             </div>
           ) : (
             <div className="py-2">

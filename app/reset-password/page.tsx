@@ -1,8 +1,10 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
+import { receivedRecoveryRedirect, supabase } from "@/lib/supabase";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 export default function ResetPasswordPage() {
@@ -20,24 +22,19 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
     const search = typeof window !== "undefined" ? window.location.search : "";
-    const hasRecoveryParams =
+    const hasRecoveryParams = receivedRecoveryRedirect ||
       hash.includes("type=recovery") ||
       search.includes("type=recovery") ||
       search.includes("code=") ||
       (hash.includes("access_token=") && hash.includes("recovery"));
     const hasErrorParams = hash.includes("error=") || search.includes("error=");
 
-    if (hasErrorParams) {
-      setIsRecoverySession(false);
-      setChecking(false);
-      return;
-    }
 
     let recoveryResolved = false;
 
     // Listen to Supabase auth events without blind timeouts
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (recoveryResolved) return;
+      if (recoveryResolved || hasErrorParams) return;
 
       if (event === "PASSWORD_RECOVERY" || (hasRecoveryParams && session && (event === "SIGNED_IN" || event === "INITIAL_SESSION"))) {
         recoveryResolved = true;
@@ -60,6 +57,10 @@ export default function ResetPasswordPage() {
       try {
         const { data: { session }, error } = await supabase.auth.getSession();
         if (recoveryResolved) return;
+        if (hasErrorParams) {
+          setChecking(false);
+          return;
+        }
 
         if (error || !session) {
           if (!hasRecoveryParams) {
@@ -116,8 +117,8 @@ export default function ResetPasswordPage() {
       setTimeout(() => {
         router.push("/login");
       }, 2500);
-    } catch (err: any) {
-      setError(err.message || "Failed to update password. Your reset link may be invalid or expired.");
+    } catch (err) {
+      setError(getErrorMessage(err) || "Failed to update password. Your reset link may be invalid or expired.");
     } finally {
       setLoading(false);
     }
@@ -129,7 +130,7 @@ export default function ResetPasswordPage() {
         <div className="bg-surface border border-border shadow-sm rounded-xl p-6 md:p-8 space-y-6">
           <div className="text-left flex flex-col gap-4">
             <div className="flex items-center gap-2">
-              <img src="/logo.svg" alt="Techmon Logo" className="w-8 h-8" />
+              <Image src="/logo.svg" alt="Techmon Logo" width={32} height={32} className="w-8 h-8" />
               <span className="text-2xl font-heading font-bold tracking-tight text-heading">Techmon</span>
             </div>
             <div>
