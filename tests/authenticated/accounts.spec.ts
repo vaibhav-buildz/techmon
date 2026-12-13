@@ -189,6 +189,52 @@ authenticatedTest("an expired cached session renews through local Auth", async (
   await expect(page.getByRole("heading", { name: "Edit Profile" })).toBeVisible();
 });
 
+authenticatedTest("login activity lists only the signed-in account's records", async ({ page, accounts }) => {
+  const { owner, visitor, admin } = accounts;
+  const sentinels = await admin.from("login_history").insert([
+    { user_id: owner.id, city: "My fixture city", country: "Test country" },
+    { user_id: visitor.id, city: "Other fixture city", country: "Test country" },
+  ]);
+  if (sentinels.error) throw sentinels.error;
+  await signIn(page, owner);
+  await page.goto("/login-activity");
+  await expect(page.getByRole("heading", { name: "Login Activity" })).toBeVisible();
+  await expect(page.getByText("My fixture city, Test country")).toBeVisible();
+  await expect(page.getByText(/Other fixture city/)).toHaveCount(0);
+});
+
+authenticatedTest("manual onboarding rejects a taken username and saves an available one", async ({ page, accounts }) => {
+  const { owner, visitor, admin } = accounts;
+  const taken = `fixture_${visitor.id.slice(0, 8)}`;
+  const free = `fixture_${owner.id.slice(0, 8)}`;
+  const named = await admin.from("profiles").update({ username: taken }).eq("id", visitor.id);
+  if (named.error) throw named.error;
+  const removed = await admin.from("profiles").delete().eq("id", owner.id);
+  if (removed.error) throw removed.error;
+
+  await page.route("https://**/*", route => route.abort("blockedbyclient"));
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(owner.email);
+  await page.getByLabel("Password", { exact: true }).fill(owner.password);
+  await page.locator("form").getByRole("button", { name: "Sign In" }).click();
+  await expect(page).toHaveURL("/onboarding");
+  const username = page.getByPlaceholder("username", { exact: true });
+  await page.getByPlaceholder("Jane Doe").fill("Synthetic onboarding profile");
+  await page.getByPlaceholder(/Full Stack Developer/).fill("Synthetic developer");
+  await username.fill(taken);
+  await expect(page.getByText(/Username is taken/)).toBeVisible();
+  await page.getByRole("button", { name: "Complete Profile" }).click();
+  await expect(page.getByText("Username is taken. Please choose another one.", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL("/onboarding");
+  await username.fill(free);
+  await expect(page.getByText(/Username is available/)).toBeVisible();
+  await page.getByRole("button", { name: "Complete Profile" }).click();
+  await expect(page).toHaveURL(`/profile/${free}`);
+  const saved = await admin.from("profiles").select("username").eq("id", owner.id).single();
+  if (saved.error) throw saved.error;
+  expect(saved.data.username).toBe(free);
+});
+
 test("a stale browser session with a revoked refresh token returns to sign-in", async ({ page }) => {
   const serviceKey = process.env.TECHMON_TEST_SERVICE_KEY;
   if (!serviceKey) throw new Error("Missing local TechMon service role key");

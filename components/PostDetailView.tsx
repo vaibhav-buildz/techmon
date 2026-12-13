@@ -57,6 +57,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
   const [commentInput, setCommentInput] = useState("");
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState<{ postId: string; message: string } | null>(null);
 
   const postId = post.id;
   const fetchComments = useCallback(async () => {
@@ -614,13 +615,25 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
               
               {originalPost?.type === "code" && (
                 <div className="rounded-xl overflow-hidden border border-[#2d2d2d] bg-[#1e1e1e]">
-                  {originalPost.code_lang && (
-                    <div className="bg-[#2d2d2d] px-4 py-2 border-b border-[#3d3d3d] flex items-center">
-                      <span className="text-xs font-mono text-gray-300 uppercase tracking-wider">
-                        {originalPost.code_lang}
-                      </span>
-                    </div>
-                  )}
+                  <div className="bg-[#2d2d2d] px-4 py-2 border-b border-[#3d3d3d] flex items-center gap-3">
+                    {originalPost.code_lang && <span className="text-xs font-mono text-gray-300 uppercase tracking-wider">{originalPost.code_lang}</span>}
+                    <button
+                      type="button"
+                      className="ml-auto text-xs font-medium text-gray-200 hover:text-white"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(originalPost.content);
+                          setCopyStatus({ postId: originalPost.id, message: "Code copied" });
+                        } catch {
+                          setCopyStatus({ postId: originalPost.id, message: "Could not copy code" });
+                        }
+                      }}
+                    >
+                      Copy code
+                    </button>
+                    {copyStatus?.postId === originalPost.id &&
+                      <span role="status" className="text-xs text-gray-300">{copyStatus.message}</span>}
+                  </div>
                   <pre className="p-4 overflow-x-auto text-sm font-mono text-gray-300 whitespace-pre-wrap">
                     <code>{originalPost.content}</code>
                   </pre>

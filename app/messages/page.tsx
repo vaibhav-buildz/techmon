@@ -1122,7 +1122,7 @@ export default function MessagesPage() {
                     {mediaType === "video" ? (
                       <video src={mediaPreview} className="w-16 h-16 object-cover rounded-lg" />
                     ) : mediaType === "image" ? (
-                      <img src={mediaPreview} alt="Preview" className="w-16 h-16 object-cover rounded-lg" />
+                      <Image src={mediaPreview} width={64} height={64} unoptimized alt="Preview" className="w-16 h-16 object-cover rounded-lg" />
                     ) : mediaType === "audio" ? (
                       <div className="flex items-center gap-2 px-3 py-2 text-sm text-heading">
                         <Mic className="w-5 h-5 text-[#DC2626]" />

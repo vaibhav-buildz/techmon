@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -448,7 +450,7 @@ export default function AdminPage() {
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2.5">
                                 <div className="w-7 h-7 rounded-full border border-border bg-background flex items-center justify-center overflow-hidden shrink-0 text-[10px] font-bold font-mono text-heading">
-                                  {u.avatar_url ? <img alt="" src={u.avatar_url} className="w-full h-full object-cover" /> : u.name[0]}
+                                  {u.avatar_url ? <Image alt="" src={u.avatar_url} width={28} height={28} unoptimized className="w-full h-full object-cover" /> : u.name[0]}
                                 </div>
                                 <div className="min-w-0">
                                   <div className="font-semibold text-heading truncate flex items-center gap-1.5">
@@ -529,7 +531,7 @@ export default function AdminPage() {
                         <div className="flex-1 min-w-0 space-y-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <div className="w-6 h-6 rounded-full border border-border overflow-hidden shrink-0 bg-background flex items-center justify-center text-[9px] font-bold font-mono">
-                              {p.profiles?.avatar_url ? <img alt="" src={p.profiles.avatar_url} className="w-full h-full object-cover" /> : (p.profiles?.name?.[0] || "U")}
+                              {p.profiles?.avatar_url ? <Image alt="" src={p.profiles.avatar_url} width={24} height={24} unoptimized className="w-full h-full object-cover" /> : (p.profiles?.name?.[0] || "U")}
                             </div>
                             <span className="text-xs font-semibold text-heading">{p.profiles?.name}</span>
                             {p.profiles?.username && <span className="text-[10px] font-mono text-muted">@{p.profiles.username}</span>}
@@ -538,7 +540,7 @@ export default function AdminPage() {
                             <span className="text-[10px] font-mono text-muted ml-auto">{new Date(p.created_at).toLocaleDateString()}</span>
                           </div>
                           <p className="text-xs text-body line-clamp-2 leading-relaxed">{p.content || <span className="italic text-muted">[No text]</span>}</p>
-                          {p.media_url && <img alt="Post attachment" src={p.media_url} className="w-20 h-14 object-cover border border-border" />}
+                          {p.media_url && <Image alt="Post attachment" src={p.media_url} width={80} height={56} unoptimized className="w-20 h-14 object-cover border border-border" />}
                           <div className="flex gap-3 text-[10px] font-mono text-muted">
                             <span className="flex items-center gap-1"><Heart className="w-3 h-3 text-red-400" />{p.likeCount}</span>
                             <span className="flex items-center gap-1"><MessageCircle className="w-3 h-3 text-accent" />{p.commentCount}</span>

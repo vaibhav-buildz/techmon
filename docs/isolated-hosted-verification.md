@@ -13,6 +13,7 @@ Use this procedure with a collaborator-owned Supabase project reserved for synth
 | `TECHMON_ISOLATED_PROJECT_REF`, `TECHMON_CONFIRM_ISOLATED_REF` | The collaborator’s isolated project reference, entered and confirmed against the project dashboard. |
 | `TECHMON_SUPABASE_CLI` | Optional path to the CLI executable when it is outside PATH. |
 | `SUPABASE_ACCESS_TOKEN` | Optional scoped token for noninteractive CLI authentication. Use a secret manager. |
+| `SUPABASE_DB_PASSWORD` | Isolated database password if the CLI or access policy requires password authentication. Keep it in the operator's environment. |
 | `TECHMON_TEST_ANON_KEY` | Isolated project publishable or anon key. |
 | `TECHMON_TEST_SERVICE_KEY` | Isolated server-only service credential for fixtures and cleanup. |
 | `TECHMON_RECOVERY_EMAIL`, `TECHMON_RECOVERY_PASSWORD` | Recovery-only synthetic identity such as `techmon-recovery-run1@example.test` and a dedicated random password of at least 20 characters. |

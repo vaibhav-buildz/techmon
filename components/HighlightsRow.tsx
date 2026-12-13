@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useCallback } from "react";
 import { Plus, MoreHorizontal, Trash2, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -211,8 +213,11 @@ export default function HighlightsRow({
                   }`}
                 >
                   {highlight.cover_url ? (
-                    <img
+                    <Image
                       src={highlight.cover_url}
+                      width={64}
+                      height={64}
+                      unoptimized
                       alt={highlight.title}
                       className="w-full h-full object-cover"
                     />

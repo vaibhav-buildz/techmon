@@ -77,3 +77,16 @@ Five fresh Chromium mobile visits per revision used the same 390×844 viewport, 
 | INP | 96 ms | 112 ms |
 
 Baseline LCP samples were 4,700, 4,960, 4,860, 4,472 and 5,624 ms. Candidate samples were 3,912, 4,480, 4,312, 4,368 and 4,372 ms. Mobile load time remains high in this lab profile, and the small interaction sample showed slower median INP. Field measurements require an approved release.
+
+## Final local performance check
+
+The same five-run mobile fixture measured the current `34580f7` baseline and three reversible experiments. Network shaping, viewport, CPU throttle and fixture size were held constant. The table reports medians.
+
+| Variant | LCP | CLS | INP |
+| --- | ---: | ---: | ---: |
+| Current feed baseline | 3,476 ms | 0.041 | 32 ms |
+| Defer the closed camera and detail dialogs | 3,544 ms | 0.041 | 40 ms |
+| Start the shell profile and account checks together | 3,512 ms | 0.041 | 56 ms |
+| Render a single inline contributor panel | 3,532 ms | 0.041 | 32 ms |
+
+The experiments were reverted. None beat the fresh LCP baseline, and two increased median INP. The earlier CLS improvement remains in the retained feed implementation.

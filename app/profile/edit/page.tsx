@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useUsernameAvailability } from "@/lib/useUsernameAvailability";
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect, useRef } from "react";
@@ -301,8 +303,11 @@ export default function EditProfilePage() {
                       <div className="relative group shrink-0">
                         <div className="w-20 h-20 rounded-full overflow-hidden border border-border shadow-sm bg-gray-100 flex items-center justify-center">
                           {avatarUrl ? (
-                            <img
+                            <Image
                               src={avatarUrl}
+                              width={80}
+                              height={80}
+                              unoptimized
                               alt="Avatar"
                               className="w-full h-full object-cover"
                             />

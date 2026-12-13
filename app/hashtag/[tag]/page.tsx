@@ -2,17 +2,19 @@
 
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
+import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import PostGrid from "@/components/PostGrid";
 import { Post } from "@/lib/types";
 import { Hash } from "lucide-react";
 
-export default function HashtagPage({ params }: { params: { tag: string } }) {
+export default function HashtagPage() {
+  const { tag: routeTag } = useParams<{ tag: string }>();
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   
-  const tag = params.tag.toLowerCase();
+  const tag = routeTag.toLowerCase();
 
   const fetchPosts = useCallback(async (userId: string | null) => {
     try {
@@ -49,7 +51,8 @@ export default function HashtagPage({ params }: { params: { tag: string } }) {
         .select("*")
         .in("id", postIds)
         .eq("archived", false)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false });
 
       if (postsError) throw postsError;
       

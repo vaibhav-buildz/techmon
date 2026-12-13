@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useCallback } from "react";
 import { X, Plus, Check, Sparkles, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -187,8 +189,11 @@ function SaveToHighlightModalContent({
                       {/* Cover */}
                       <div className="w-10 h-10 rounded-full overflow-hidden border border-border bg-gray-100 shrink-0">
                         {highlight.cover_url ? (
-                          <img
+                          <Image
                             src={highlight.cover_url}
+                            width={40}
+                            height={40}
+                            unoptimized
                             alt=""
                             className="w-full h-full object-cover"
                           />

@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useEffect } from "react";
 import Link from "next/link";
 import { Project } from "@/lib/types";
@@ -117,7 +119,7 @@ export default function ProjectDetailModal({
                   >
                     <div className="w-6 h-6 rounded-full overflow-hidden border border-border shrink-0 bg-background">
                       {author.avatar_url ? (
-                        <img src={author.avatar_url} alt={author.name} className="w-full h-full object-cover" />
+                        <Image src={author.avatar_url} width={24} height={24} unoptimized alt={author.name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-muted">
                           {author.name?.charAt(0).toUpperCase()}

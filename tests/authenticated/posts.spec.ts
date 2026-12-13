@@ -2,6 +2,27 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { signIn, test } from "./fixtures";
 
+test("a code post renders its language and copies the original snippet", async ({ page, accounts }) => {
+  const { owner, visitor, admin } = accounts;
+  const snippet = "function demo() {\n  return 'fixture';\n}";
+  const post = await admin.from("posts").insert({
+    user_id: owner.id, type: "code", code_lang: "javascript", content: snippet,
+  }).select("id").single();
+  if (post.error) throw post.error;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (value: string) => sessionStorage.setItem("copied-snippet", value) },
+    });
+  });
+  await signIn(page, visitor);
+  await page.goto(`/post/${post.data.id}`);
+  await expect(page.getByText("javascript", { exact: true })).toBeVisible();
+  await expect(page.locator("pre code")).toHaveText(snippet);
+  await page.getByRole("button", { name: "Copy code", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Code copied" })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied-snippet"))).toBe(snippet);
+});
+
 test("a note supports interaction, private bookmarks, archiving and removal", async ({
   page, browser, baseURL, viewport, hasTouch, accounts,
 }) => {

@@ -61,6 +61,24 @@ test("photo and video posts use supported uploads and delete their Storage objec
         const rendered = reader.getByRole("img", { name: "Post media" });
         await expect(rendered).toBeVisible();
         await expect.poll(() => rendered.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1);
+
+        await page.goto(path);
+        await page.getByRole("button", { name: "Post options" }).click();
+        const archived = page.waitForEvent("dialog");
+        page.once("dialog", dialog => dialog.accept());
+        await page.getByRole("button", { name: "Archive", exact: true }).click();
+        expect((await archived).message()).toBe("Post archived");
+        await reader.reload();
+        await expect(reader.getByRole("heading", { name: "Post not found." })).toBeVisible();
+
+        await page.goto(path);
+        await page.getByRole("button", { name: "Post options" }).click();
+        const restored = page.waitForEvent("dialog");
+        page.once("dialog", dialog => dialog.accept());
+        await page.getByRole("button", { name: "Unarchive", exact: true }).click();
+        expect((await restored).message()).toBe("Post restored");
+        await reader.reload();
+        await expect(rendered).toBeVisible();
       } else {
         const player = reader.locator("video[controls]");
         await expect(player).toHaveAttribute("src", media.toString());

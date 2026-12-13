@@ -2,6 +2,29 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { signIn, test } from "./fixtures";
 
+test("an admin can ban and restore another account from the dashboard", async ({ page, accounts }) => {
+  const { owner, visitor, admin } = accounts;
+  const role = await admin.from("profiles").update({ is_admin: true }).eq("id", owner.id).select("id").single();
+  if (role.error) throw role.error;
+  await signIn(page, owner);
+  await page.goto("/admin");
+  const users = page.getByRole("navigation").getByRole("button", { name: /^Users/ });
+  const target = page.getByRole("row").filter({ hasText: `@${visitor.username}` });
+  await users.click();
+  await page.once("dialog", dialog => dialog.accept());
+  await target.getByRole("button", { name: "Ban", exact: true }).click();
+  await expect(target.getByRole("button", { name: "Unban", exact: true })).toBeVisible();
+  await page.reload();
+  await users.click();
+  await expect(target.getByRole("button", { name: "Unban", exact: true })).toBeVisible();
+  await page.once("dialog", dialog => dialog.accept());
+  await target.getByRole("button", { name: "Unban", exact: true }).click();
+  await expect(target.getByRole("button", { name: "Ban", exact: true })).toBeVisible();
+  const restored = await admin.from("profiles").select("is_banned").eq("id", visitor.id).single();
+  if (restored.error) throw restored.error;
+  expect(restored.data.is_banned).toBe(false);
+});
+
 test("a report stays pending after a failed dismissal and can be retried by an admin", async ({
   page, browser, baseURL, viewport, hasTouch, accounts,
 }) => {
