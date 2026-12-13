@@ -11,9 +11,10 @@ test("photo and video posts use supported uploads and delete their Storage objec
   const { owner, visitor, admin } = accounts;
   const readerContext = await browser.newContext({ baseURL, viewport, hasTouch });
   const bucket = admin.storage.from("posts");
+  const extension = browserName === "webkit" ? "mp4" : "webm";
   const [image, video] = [
     Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlLgAAAAASUVORK5CYII=", "base64"),
-    await readFile(join(process.cwd(), "tests", "authenticated", "assets", "synthetic-clip.webm")),
+    await readFile(join(process.cwd(), "tests", "authenticated", "assets", `synthetic-clip.${extension}`)),
   ];
 
   try {
@@ -21,7 +22,7 @@ test("photo and video posts use supported uploads and delete their Storage objec
     await Promise.all([signIn(page, owner), signIn(reader, visitor)]);
     for (const file of [
       { name: "fixture.png", mimeType: "image/png", buffer: image, mediaType: "image" },
-      { name: "fixture.webm", mimeType: "video/webm", buffer: video, mediaType: "video" },
+      { name: `fixture.${extension}`, mimeType: `video/${extension}`, buffer: video, mediaType: "video" },
     ]) {
       await page.getByRole("button", { name: hasTouch ? "Create" : "Post", exact: true }).click();
       await page.getByRole("button", { name: /Post Photo or Video/ }).click();
@@ -63,14 +64,15 @@ test("photo and video posts use supported uploads and delete their Storage objec
       } else {
         const player = reader.locator("video[controls]");
         await expect(player).toHaveAttribute("src", media.toString());
-        if (browserName !== "webkit") {
-          await expect.poll(() => player.evaluate((element: HTMLVideoElement) => ({
-            width: element.videoWidth,
-            height: element.videoHeight,
-          }))).toEqual({ width: 64, height: 64 });
-        } else {
-          test.info().annotations.push({ type: "media coverage", description: "WebKit verifies the player source and served bytes. VP8 decoding is verified in Chromium and Firefox." });
-        }
+        await expect.poll(() => player.evaluate((element: HTMLVideoElement) => ({
+          width: element.videoWidth,
+          height: element.videoHeight,
+        })), { timeout: 10_000 }).toEqual({ width: 64, height: 64 });
+        await player.evaluate((element: HTMLVideoElement) => {
+          element.muted = true;
+          void element.play().catch(() => {});
+        });
+        await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.1);
       }
 
       await page.goto(path);

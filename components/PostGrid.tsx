@@ -2,6 +2,7 @@
 
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState } from "react";
+import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { Post } from "@/lib/types";
 
@@ -303,7 +304,7 @@ export default function PostGrid({ posts: initialPosts, loading, currentUserId }
                       targetPost!.media_type === "video" ? (
                         <video src={targetPost!.media_url} className="w-full h-full object-cover" muted />
                       ) : (
-                        <img src={targetPost!.media_url} alt="Post preview" className="w-full h-full object-cover" />
+                        <Image src={targetPost!.media_url} alt="Post preview" fill sizes="(max-width: 767px) 50vw, 200px" unoptimized className="object-cover" />
                       )
                     ) : targetPost!.type === "note" ? (
                       <div className={`w-full h-full p-4 flex flex-col justify-center items-center text-center ${targetPost!.background || 'bg-white'}`}>

@@ -65,3 +65,15 @@ Five fresh Chromium visits per viewport loaded Following and clicked **Load more
 | Mobile, 390×844, throttled | 174 ms | 162 ms | 4,132 ms | 48 ms | 0.141 |
 
 Mobile LCP ranged from 3,920 to 4,720 ms. These are loopback lab measurements. Production field metrics and production-volume query plans remain open.
+
+## Phase 4 mobile feed comparison
+
+Five fresh Chromium mobile visits per revision used the same 390×844 viewport, 4× CPU throttle, 100 ms latency, 1.6 Mbps download and 0.75 Mbps upload. Both runs used 2,400 synthetic posts with the same timestamp and archive distribution and measured one **Load more posts** interaction. The candidate reuses the shell's resolved profile, starts independent feed lookups together and sizes loading placeholders to match the stories row.
+
+| Metric | Baseline `c854bfc`, median | Candidate, median |
+| --- | ---: | ---: |
+| LCP | 4,860 ms | 4,368 ms |
+| CLS | 0.141 | 0.041 |
+| INP | 96 ms | 112 ms |
+
+Baseline LCP samples were 4,700, 4,960, 4,860, 4,472 and 5,624 ms. Candidate samples were 3,912, 4,480, 4,312, 4,368 and 4,372 ms. Mobile load time remains high in this lab profile, and the small interaction sample showed slower median INP. Field measurements require an approved release.

@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Post, PostRow } from "@/lib/types";
+import type { Post } from "@/lib/types";
 
 const PAGE_SIZE = 24;
 
@@ -36,91 +36,36 @@ export async function fetchPostPage(viewerId: string | null, following: boolean,
   const next = data.length > PAGE_SIZE ? { id: last.id, created_at: last.created_at } : null;
 
   const postIds = postsData.map(p => p.id);
-  const userIds = new Set(postsData.map(p => p.user_id));
-
   const sharedPostIds = postsData.filter(p => p.type === "repost" && p.shared_post_id).map(p => p.shared_post_id);
-  let sharedPostsData: PostRow[] = [];
-  if (sharedPostIds.length > 0) {
-    const { data: spData } = await supabase.from('posts').select('*').in('id', sharedPostIds);
-    if (spData) {
-      sharedPostsData = spData;
-      spData.forEach(p => userIds.add(p.user_id));
-    }
+  const targetPostIds = postsData.map(p => p.type === "repost" && p.shared_post_id ? p.shared_post_id : p.id);
+  const authorIds = [...new Set(postsData.map(p => p.user_id))];
+
+  const [shared, profiles, likes, comments, reposts, saved] = await Promise.all([
+    sharedPostIds.length ? supabase.from("posts").select("*").in("id", sharedPostIds) : null,
+    supabase.from("profiles").select("id, name, avatar_url, headline").in("id", authorIds),
+    supabase.from("likes").select("post_id, user_id").in("post_id", postIds),
+    supabase.from("comments").select("post_id").in("post_id", postIds),
+    viewerId ? supabase.from("posts").select("shared_post_id").eq("type", "repost").eq("user_id", viewerId).in("shared_post_id", targetPostIds) : null,
+    viewerId ? supabase.from("saved_posts").select("post_id, collection_id").eq("user_id", viewerId).in("post_id", postIds) : null,
+  ]);
+  if (profiles.error) throw profiles.error;
+  for (const result of [likes, comments, reposts, saved]) {
+    if (result?.error) console.error("Error fetching feed interactions:", result.error);
   }
 
-  // 2. Fetch profiles
-  const { data: profilesData, error: profilesError } = await supabase
-    .from("profiles")
-    .select("id, name, avatar_url, headline, username")
-    .in("id", Array.from(userIds));
-
-  if (profilesError) throw profilesError;
-
-  const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
-
-  // 3. Fetch likes
-  let likesData: { post_id: string; user_id: string }[] = [];
-  if (postIds.length > 0) {
-    const { data: fetchLikesData, error: likesError } = await supabase
-      .from("likes")
-      .select("post_id, user_id")
-      .in("post_id", postIds);
-
-    if (likesError) {
-      console.error("Error fetching likes:", likesError);
-    } else {
-      likesData = fetchLikesData || [];
-    }
+  const sharedPostsData = shared?.data ?? [];
+  const profileMap = new Map(profiles.data.map(p => [p.id, p]));
+  const missingAuthorIds = [...new Set(sharedPostsData.map(p => p.user_id).filter(id => !profileMap.has(id)))];
+  if (missingAuthorIds.length) {
+    const { data, error } = await supabase.from("profiles").select("id, name, avatar_url, headline").in("id", missingAuthorIds);
+    if (error) throw error;
+    for (const profile of data) profileMap.set(profile.id, profile);
   }
+  const likesData = likes.data ?? [];
+  const commentsData = comments.data ?? [];
+  const myRepostsData = reposts?.data ?? [];
+  const savedPostsData = saved?.data ?? [];
 
-  // 4. Fetch comments count
-  let commentsData: { post_id: string }[] = [];
-  if (postIds.length > 0) {
-    const { data: fetchCommentsData, error: commentsError } = await supabase
-      .from("comments")
-      .select("post_id")
-      .in("post_id", postIds);
-
-    if (commentsError) {
-      console.error("Error fetching comments:", commentsError);
-    } else {
-      commentsData = fetchCommentsData || [];
-    }
-  }
-
-  // 5. Fetch if reposted by me
-  let myRepostsData: { shared_post_id: string }[] = [];
-  if (postIds.length > 0 && viewerId) {
-    const targetPostIds = postsData.map(p => p.type === "repost" && p.shared_post_id ? p.shared_post_id : p.id);
-    const { data: fetchRepostsData, error: repostsError } = await supabase
-      .from("posts")
-      .select("shared_post_id")
-      .eq("type", "repost")
-      .eq("user_id", viewerId)
-      .in("shared_post_id", targetPostIds);
-
-    if (repostsError) {
-      console.error("Error fetching my reposts:", repostsError);
-    } else {
-      myRepostsData = fetchRepostsData || [];
-    }
-  }
-
-  // 6. Fetch saved posts
-  let savedPostsData: { post_id: string; collection_id: string }[] = [];
-  if (postIds.length > 0 && viewerId) {
-    const { data: fetchSavedData, error: savedError } = await supabase
-      .from("saved_posts")
-      .select("post_id, collection_id")
-      .eq("user_id", viewerId)
-      .in("post_id", postIds);
-
-    if (savedError) {
-      console.error("Error fetching saved posts:", savedError);
-    } else {
-      savedPostsData = fetchSavedData || [];
-    }
-  }
 
   // Merge
   const sharedPostMap = new Map(sharedPostsData.map(p => [p.id, p]));

@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import type { UserProfile } from "@/lib/types";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
@@ -123,7 +125,7 @@ export default function SuggestedUsers({
           <div key={profile.id} className="flex items-center justify-between gap-2 p-1.5 hover:bg-gray-50/80 transition-colors">
             <Link href={`/profile/${profile.username || profile.id}`} className="flex items-center gap-3 min-w-0 group flex-1">
               {profile.avatar_url ? (
-                <img src={profile.avatar_url} alt="Profile" className="w-9 h-9 rounded-full object-cover shrink-0 border border-border group-hover:opacity-90 transition-opacity" />
+                <Image src={profile.avatar_url} alt="Profile" width={36} height={36} unoptimized className="w-9 h-9 rounded-full object-cover shrink-0 border border-border group-hover:opacity-90 transition-opacity" />
               ) : (
                 <div className="w-9 h-9 rounded-full bg-background border border-border flex items-center justify-center shrink-0 text-xs font-mono font-bold text-heading">
                   {profile.name?.charAt(0)?.toUpperCase() || <CircleUserRound className="w-4 h-4" />}

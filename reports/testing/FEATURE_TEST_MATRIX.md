@@ -71,7 +71,7 @@ The Phase 1 entries above are a historical snapshot. Phase 2 adds isolated servi
 
 ## Phase 3 coverage ledger
 
-The original matrix is a historical snapshot. This ledger combines the previously verified local API evidence with the current browser evidence and identifies remaining checks by feature. Hosted evidence is limited to public smoke and read-only metadata.
+The original matrix is a historical snapshot. Use this ledger and the [current final test report](FINAL_TEST_REPORT.md) for coverage decisions. Hosted evidence is limited to public smoke and read-only metadata.
 
 | Feature IDs | Current evidence | Remaining coverage |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ The original matrix is a historical snapshot. This ledger combines the previousl
 | FT-03, FT-04 | Provider initiation is intercepted. A real local magic-link verifies app callback routing separately. | Google and GitHub consent and denial with test identities. |
 | FT-07, FT-08 | Real local Auth provisions a profile. A stale browser cache plus an actually revoked refresh token returns to sign-in. Two accounts sign in and switch in one browser, and only the current owner can see each profile's edit control. | Manual onboarding, duplicate usernames, simultaneous multi-tab account switching, and natural JWT expiry. |
 | FT-09, FT-10 | Two account sessions verify saving and viewing profile text. Browser text portfolio create, view, edit and delete passes. | Avatar, resume, project media and cross-account project writes. |
-| FT-11, FT-12, FT-13 | The owner creates, edits and deletes a note, PNG and WebM uploads round-trip to a second account, and post deletion removes the media. Chromium and Firefox verify the video dimensions. WebKit verifies the player source and served bytes. Storage integration checks uploader ownership and MIME restrictions. | WebKit video playback, remaining formats and size boundaries, and snippet copy. |
+| FT-11, FT-12, FT-13 | The owner creates, edits and deletes a note and post deletion removes uploaded media. Two accounts verify PNG display, WebM playback in Chromium and Firefox, and H.264 MP4 playback in WebKit. Playback asserts both intrinsic dimensions and an advancing playhead. | Remaining formats, size boundaries, and snippet copy. |
 | FT-14 | Authenticated Following and Explore load bounded pages. The browser regression verifies stable ordering, no duplicate items after a concurrent insert, retry, and Following scope. | Hosted smoke check after release. |
 | FT-28 | Search and hashtag queries and screens were inspected. | Browser search, hashtags, empty results and result ordering. |
 | FT-15, FT-16 | Two browser sessions verify nested replies through a reload, like and unlike a reply, and confirm that the comment author's deletion cascades through the entire thread. | Duplicate reaction requests and count display at scale. |

@@ -1,22 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import PostGrid from "@/components/PostGrid";
 import FeedPagination from "@/components/FeedPagination";
 import { usePostFeed } from "@/lib/usePostFeed";
 import StoriesBar from "@/components/StoriesBar";
+import { useAppProfile } from "@/components/AppLayoutWrapper";
 import { Users } from "lucide-react";
 import ThreeColumnLayout from "@/components/ThreeColumnLayout";
 import SuggestedUsers from "@/components/SuggestedUsers";
 
 export default function Home() {
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userProfile, setUserProfile] = useState<{ name: string; avatar_url?: string } | null>(null);
-  const [loading, setLoading] = useState(true);
-  
-  const { data, loadMore, reload, loading: postsLoading } = usePostFeed(userId ?? undefined, true);
+  const { user, profile: userProfile } = useAppProfile();
+  const userId = user?.id;
+  const { data, loadMore, reload, loading: postsLoading } = usePostFeed(userId, true);
 
   useEffect(() => {
     // If password recovery link lands on root, redirect immediately to /reset-password
@@ -27,66 +26,16 @@ export default function Home() {
       return;
     }
 
-    const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const uid = session?.user?.id || null;
-      setUserId(uid);
-      setLoading(false);
-      
-      if (uid) {
-        // Fetch user profile for stories bar
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("name, avatar_url")
-          .eq("id", uid)
-          .single();
-        if (profileData) {
-          setUserProfile(profileData);
-        }
-      }
-    };
-    
-    checkSession();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") {
         const currentHash = typeof window !== "undefined" ? window.location.hash : "";
         window.location.replace(new URL(`/reset-password${currentHash}`, window.location.origin));
         return;
       }
-      const uid = session?.user?.id || null;
-      setUserId(uid);
     });
 
     return () => subscription.unsubscribe();
   }, []);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen py-12 bg-background text-body">
-        <div className="max-w-4xl mx-auto px-4 w-full">
-          {/* Stories skeleton */}
-          <div className="flex gap-4 overflow-hidden py-2 mb-6">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex flex-col items-center gap-2 shrink-0">
-                <div className="w-16 h-16 rounded-full bg-gray-200 animate-pulse" />
-                <div className="w-12 h-3 rounded bg-gray-200 animate-pulse" />
-              </div>
-            ))}
-          </div>
-          <div className="mb-8 space-y-3">
-            <div className="h-8 bg-gray-200 rounded w-48 animate-pulse"></div>
-            <div className="h-4 bg-gray-200 rounded w-64 animate-pulse"></div>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-1 animate-pulse">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="aspect-square bg-gray-200"></div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   // LOGGED IN: Following Feed
   if (userId) {

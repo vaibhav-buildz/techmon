@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Image from "next/image";
 import { Plus, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import StoryViewer, { Story, StoryGroup } from "./StoryViewer";
@@ -179,9 +180,9 @@ export default function StoriesBar({ userId, userProfile }: Props) {
     return (
       <div className="flex gap-4 overflow-hidden py-2 mb-6">
         {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div key={i} className="flex flex-col items-center gap-2 shrink-0">
+          <div key={i} className="flex flex-col items-center gap-1.5 shrink-0">
             <div className="w-16 h-16 rounded-full bg-gray-200 animate-pulse" />
-            <div className="w-12 h-3 rounded bg-gray-200 animate-pulse" />
+            <div className="w-12 h-4 rounded bg-gray-200 animate-pulse" />
           </div>
         ))}
       </div>
@@ -236,9 +237,12 @@ export default function StoriesBar({ userId, userProfile }: Props) {
               >
                 <div className="w-full h-full rounded-full overflow-hidden bg-gray-100">
                   {userProfile.avatar_url ? (
-                    <img
+                    <Image
                       src={userProfile.avatar_url}
                       alt="Your story"
+                      width={64}
+                      height={64}
+                      unoptimized
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -294,9 +298,12 @@ export default function StoriesBar({ userId, userProfile }: Props) {
               >
                 <div className="w-full h-full rounded-full overflow-hidden bg-gray-100">
                   {group.avatar_url ? (
-                    <img
+                    <Image
                       src={group.avatar_url}
                       alt={group.name}
+                      width={64}
+                      height={64}
+                      unoptimized
                       className="w-full h-full object-cover"
                     />
                   ) : (
