@@ -7,6 +7,7 @@
 - [x] Verify all 17 migration checksums and run the disposable schema and Supabase Integration suites.
 - [x] Rehearse recovery of the synthetic migration 14 database, Auth and Storage snapshot and replay later versions in isolation.
 - [x] Refresh hosted catalog evidence through read-only access.
+- [x] Prepare the [isolated backend and Preview commands](../../docs/isolated-hosted-verification.md) and verify the local manifest and target guards.
 - [ ] Review and sign the per-version reconciliation for the absent hosted ledger using an isolated restore.
 - [ ] Provision a dedicated backend for authenticated hosted Preview. Confirm the Preview app uses only that backend.
 - [ ] Verify live Google and GitHub consent, hosted SMTP delivery, exact app redirects, and scheduled cleanup credentials on the isolated backend.

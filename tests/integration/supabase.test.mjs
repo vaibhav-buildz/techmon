@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
+import { isolatedTarget } from "../../scripts/isolated-target.mjs";
 
 const url = new URL(process.env.TECHMON_TEST_API_URL ?? "http://127.0.0.1:41421");
-assert.equal(url.origin, "http://127.0.0.1:41421", "Run against TechMon's local stack");
+if (process.env.TECHMON_HOSTED_INTEGRATION) {
+  const isolated = isolatedTarget();
+  assert.equal(process.env.TECHMON_HOSTED_INTEGRATION, isolated.ref);
+  assert.equal(url.href, `${isolated.origin}/`);
+} else {
+  assert.equal(url.href, "http://127.0.0.1:41421/", "Run against TechMon's local stack");
+}
 assert.ok(process.env.TECHMON_TEST_SERVICE_KEY && process.env.TECHMON_TEST_ANON_KEY, "Missing local stack credentials");
 
 const client = (key = process.env.TECHMON_TEST_ANON_KEY) => createClient(url.origin, key, {
@@ -316,11 +323,14 @@ test("INT-10 submitting and deduplicating applications sends one job notificatio
   assert.deepEqual(result(await outsider.api.from("job_applications").select("id").eq("job_id", job.id)), []);
 });
 
-test("INT-11 feed interactions, follows and saved collections respect ownership", async () => {
+test("INT-11 feed interactions, concurrent follows, saved collections and login history respect ownership", async () => {
   const post = result(await sender.api.from("posts").insert({
     user_id: sender.id, type: "code", code_lang: "typescript", content: "const fixture = true",
   }).select("id").single());
-  result(await recipient.api.from("follows").insert({ follower_id: recipient.id, following_id: sender.id }));
+  const follow = { follower_id: recipient.id, following_id: sender.id };
+  const attempts = await Promise.all([recipient.api.from("follows").insert(follow), recipient.api.from("follows").insert(follow)]);
+  assert.equal(attempts.filter(attempt => !attempt.error).length, 1);
+  assert.equal(attempts.find(attempt => attempt.error)?.error.code, "23505");
   result(await recipient.api.from("likes").insert({ user_id: recipient.id, post_id: post.id }));
   assert.ok((await recipient.api.from("likes").insert({ user_id: recipient.id, post_id: post.id })).error);
   const comment = result(await recipient.api.from("comments").insert({
@@ -334,6 +344,10 @@ test("INT-11 feed interactions, follows and saved collections respect ownership"
     user_id: recipient.id, post_id: post.id, collection_id: collection.id,
   }));
   assert.deepEqual(result(await outsider.api.from("saved_posts").select("post_id").eq("post_id", post.id)), []);
+  const history = result(await recipient.api.from("login_history")
+    .insert({ user_id: recipient.id, device: "Synthetic browser" }).select("id").single());
+  assert.deepEqual(result(await recipient.api.from("login_history").select("id").eq("id", history.id)), [history]);
+  assert.deepEqual(result(await outsider.api.from("login_history").select("id").eq("id", history.id)), []);
 });
 
 test("INT-12 an abandoned cleanup lease is recovered without duplicate deletion", async (t) => {

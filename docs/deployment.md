@@ -8,6 +8,8 @@ TechMon runs on Vercel with Supabase Auth, Postgres, Storage, and Realtime. The 
 
 ## Configure environments
 
+For operator access, bootstrap, synthetic checks, restore verification and provider setup, follow the [isolated hosted verification procedure](isolated-hosted-verification.md).
+
 Use separate Supabase projects for Vercel Preview and Production. Set these variables for each Vercel environment using its corresponding Supabase project.
 
 | Variable | Purpose |
