@@ -79,3 +79,7 @@ An earlier Linux WebKit-mobile run timed out while waiting for a specific browse
 ### Account switching and story milestone
 
 Two additional authenticated scenarios each passed in all six browser configurations. One uses the account switcher to add a second account, returns to the first account, and verifies ownership controls on both profiles. The other publishes an image story through the browser, verifies the follower's recorded view and image rendering, then checks that the expired story is absent after reloading. Expiry was set on the isolated fixture to avoid waiting 24 hours. Together with the previous full run, this covers 18 unique authenticated workflows and 108 executions. The additional cases were run separately, and earlier spot checks are excluded from the count.
+
+### Group-count concurrency follow-up
+
+The group directory regression reproduced the database timeout on the restarted local stack under concurrent browser load. Migration 16 passed three targeted retries and the full 14-scenario integration suite during browser activity. The same regression continued to verify exact public counts and hide private groups from outsiders. See the [performance report](PERFORMANCE_REPORT.md#phase-3-local-api-and-browser-measurements).
