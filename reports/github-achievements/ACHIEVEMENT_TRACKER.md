@@ -1,12 +1,12 @@
 # GitHub achievement tracker
 
-Account [vaibhav-buildz](https://github.com/vaibhav-buildz?tab=achievements) · Verified 12 December 2026, IST.
+Account [vaibhav-buildz](https://github.com/vaibhav-buildz?tab=achievements) · Badge and PR count rechecked 13 December 2026, IST. Other account checks date to 12 December.
 
 GitHub awards achievements automatically and does not publish exact eligibility criteria. Numerical thresholds are community observations, ordered by base, Bronze, Silver, and Gold when applicable. A badge is verified as earned only when it is visible on the profile. [GitHub profile reference](https://docs.github.com/en/account-and-profile/reference/profile-reference) · [Community achievement thresholds](https://github.com/gamikapunsisi/github-achievements)
 
 | Achievement or badge | Current status | Eligibility and progress | Remaining or manual action |
 | --- | --- | --- | --- |
-| Pull Shark | **Bronze verified** | Reported thresholds are 2, 16, 128, and 1,024 authored PRs that merge. GitHub search returned 16 public merged PRs. | On that count, 112 to Silver and 1,008 to Gold. Follow normal development and verification. [Public merged PRs](https://github.com/pulls?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Avaibhav-buildz) |
+| Pull Shark | **Bronze verified** | Reported thresholds are 2, 16, 128, and 1,024 authored PRs that merge. GitHub search returned 17 public merged PRs after TechMon PR #1 merged. | On that count, 111 to Silver and 1,007 to Gold. Follow normal development and verification. [Public merged PRs](https://github.com/pulls?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Avaibhav-buildz) |
 | Quickdraw | **Earned, verified** | Community guides report closing an issue or PR within five minutes of opening. | Complete. |
 | Pair Extraordinaire | Absent from public profile | A merged PR containing a genuinely co-authored commit. Reported thresholds are 1, 10, 24, and 48. No qualifying merges verified in this audit. | First observed threshold is one qualifying merge. Another developer must materially contribute and provide a GitHub-associated email they choose for attribution. [Co-author guide](https://docs.github.com/en/pull-requests/how-tos/commit-changes/creating-a-commit-with-multiple-authors) |
 | Galaxy Brain | Absent from public profile | Accepted answers in eligible project Q&A Discussions. Reported thresholds are 2, 8, 16, and 32. Zero accepted answers recorded in this tracker. GitHub search by thread author does not establish the account-wide accepted-comment count. | Two verified accepted answers to establish the first milestone from this baseline. Approve each draft before posting. The discussion author or an eligible maintainer marks the answer. [GitHub Community eligibility exception](https://github.com/orgs/community/discussions/18645) |
@@ -22,8 +22,8 @@ Arctic Code Vault Contributor and Mars 2020 Helicopter Mission recognize histori
 
 ## TechMon workflow
 
-- [PR #1](https://github.com/vaibhav-buildz/techmon/pull/1) is the existing draft from `testing/production-readiness` to `master`. It adds zero merged-PR credit while open. All three CI jobs passed for the group-membership milestone at `d8fc296`. GitHub still reports 16 public merged PRs for the account and 0 stars for TechMon. Verify the [release gates](../testing/RELEASE_READINESS_REPORT.md) before marking the PR ready or merging. [Group membership CI](https://github.com/vaibhav-buildz/techmon/actions/runs/48997626786)
-- Keep related work on the existing PR. Record the PR URL and merged date after GitHub confirms the merge, then recheck the profile for any tier change.
+- [PR #1](https://github.com/vaibhav-buildz/techmon/pull/1) merged on 13 December 2026 as `98acc72`. The account has 17 public merged PRs, TechMon has 0 stars, and the visible Pull Shark badge is still Bronze. [Merge verification CI](https://github.com/vaibhav-buildz/techmon/actions/runs/49104856430)
+- Routine verified work now goes directly to `master`. Use pull requests when the scope or risk warrants a separate branch and review.
 - A contributor could implement a Storage failure-recovery test or pair on the hosted migration rollback rehearsal. Credit the contributor on the commits they helped write. TechMon preserves those commits with a regular merge commit.
 - The README now points to the live demo, a screenshot, the reproducible local setup and the deployment guide. Use the existing architecture and verification reports when updating release notes. [Repository](https://github.com/vaibhav-buildz/techmon)
 
