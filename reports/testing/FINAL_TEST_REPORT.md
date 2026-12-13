@@ -75,3 +75,7 @@ The disposable database applied migration `20261212164021` and the resulting B-t
 The latest figures replace their earlier Phase 3 equivalents. Production build and TypeScript passed. npm audit reported zero findings. Lint reported zero errors and 48 warnings, with each warning mapped to a current source location. All 15 migration checksum entries matched. Real Auth sign-in and a Storage HTTP download passed against the separate restored database through migration 14. Migration 15 passed on the source test stack. Production still serves `f364650`.
 
 An earlier Linux WebKit-mobile run timed out while waiting for a specific browser refresh request. The stale-session test now verifies the revoked token directly against local Auth and checks browser redirection after expiring the cached session immediately before initialization.
+
+### Account switching and story milestone
+
+Two additional authenticated scenarios each passed in all six browser configurations. One uses the account switcher to add a second account, returns to the first account, and verifies ownership controls on both profiles. The other publishes an image story through the browser, verifies the follower's recorded view and image rendering, then checks that the expired story is absent after reloading. Expiry was set on the isolated fixture to avoid waiting 24 hours. Together with the previous full run, this covers 18 unique authenticated workflows and 108 executions. The additional cases were run separately, and earlier spot checks are excluded from the count.

@@ -1,6 +1,43 @@
 import { expect } from "@playwright/test";
 import { signIn, test } from "./fixtures";
 
+test("two accounts can switch in one browser without mixing profile ownership", async ({ page, accounts }) => {
+  test.setTimeout(60_000);
+  const { owner, visitor } = accounts;
+  const ownerProfile = `/profile/${owner.username}`;
+  const visitorProfile = `/profile/${visitor.username}`;
+  const edit = page.getByRole("link", { name: /edit profile/i });
+
+  async function openSwitcher() {
+    await page.getByRole("button", { name: "Profile Menu" }).click();
+    await page.getByRole("button", { name: "Switch Account", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Switch Account" })).toBeVisible();
+  }
+
+  await signIn(page, owner);
+  await openSwitcher();
+  await page.getByRole("button", { name: "Add Account" }).click();
+  await expect(page).toHaveURL("/login");
+  await page.getByLabel("Email", { exact: true }).fill(visitor.email);
+  await page.getByLabel("Password", { exact: true }).fill(visitor.password);
+  await page.locator("form").getByRole("button", { name: "Sign In" }).click();
+  await expect(page).toHaveURL(visitorProfile);
+  await expect(edit).toBeVisible();
+
+  await page.goto(ownerProfile);
+  await expect(page.getByRole("group", { name: "Profile actions" }).getByRole("button", { name: "Message" })).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await page.goto(visitorProfile);
+  await openSwitcher();
+  await page.getByText(owner.email, { exact: true }).click();
+  await expect(page).toHaveURL(ownerProfile);
+  await expect(edit).toBeVisible();
+
+  await page.goto(visitorProfile);
+  await expect(page.getByRole("group", { name: "Profile actions" }).getByRole("button", { name: "Message" })).toBeVisible();
+  await expect(edit).toHaveCount(0);
+});
+
 test("profile edits are visible to a visitor and follow changes persist", async ({ page, browser, baseURL, viewport, hasTouch, accounts }) => {
   const { owner, visitor, admin } = accounts;
   const visitorContext = await browser.newContext({ baseURL, viewport, hasTouch });
