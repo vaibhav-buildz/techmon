@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { Search, X, Frown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -26,27 +27,35 @@ function SearchModalContent({ isOpen, onClose }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProfileResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
   
   // Debounce logic
   useEffect(() => {
-    if (!query.trim()) return;
+    const term = query.trim();
+    const needle = term.startsWith("@") ? term.slice(1) : term;
+    if (!needle) return;
     let active = true;
     const timeoutId = setTimeout(async () => {
       try {
-        const { data, error } = await supabase
-          .from("profiles")
+        const pattern = `%${needle.replace(/[\\%_]/g, "\\$&")}%`;
+        const search = (field: "name" | "username") => supabase.from("profiles")
           .select("id, name, headline, avatar_url, username")
-          .or(`name.ilike.%${query}%,username.ilike.%${query}%`)
+          .ilike(field, pattern)
+          .order("id")
           .limit(10);
-          
-        if (error) throw error;
-        if (active) setResults(data || []);
+        const matches = await Promise.all(term.startsWith("@") ? [search("username")] : [search("name"), search("username")]);
+        const profiles = new Map<string, ProfileResult>();
+        for (const result of matches) {
+          if (result.error) throw result.error;
+          for (const profile of result.data) profiles.set(profile.id, profile);
+        }
+        if (active) setResults([...profiles.values()].slice(0, 10));
       } catch (err) {
         console.error("Search error:", err);
-        setResults([]);
+        if (active) setFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }, 300);
 
@@ -70,7 +79,8 @@ function SearchModalContent({ isOpen, onClose }: Props) {
   const changeQuery = (value: string) => {
     setQuery(value);
     setResults([]);
-    setLoading(Boolean(value.trim()));
+    setFailed(false);
+    setLoading(Boolean(value.trim().replace(/^@/, "")));
   };
 
   if (!isOpen) return null;
@@ -110,7 +120,9 @@ function SearchModalContent({ isOpen, onClose }: Props) {
               <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
               <span>Searching...</span>
             </div>
-          ) : !query.trim() ? (
+          ) : failed ? (
+            <p role="alert" className="p-8 text-center text-sm text-body">Search failed. Edit your query to try again.</p>
+          ) : !query.trim().replace(/^@/, "") ? (
             <div className="p-8 text-center text-gray-400 text-sm">
               Type a name or @username to search profiles
             </div>
@@ -131,7 +143,7 @@ function SearchModalContent({ isOpen, onClose }: Props) {
                   className="w-full flex items-center gap-4 px-4 py-3 hover:bg-gray-50 transition-colors text-left"
                 >
                   {profile.avatar_url ? (
-                    <img src={profile.avatar_url} alt={profile.name} className="w-12 h-12 rounded-full object-cover shrink-0 border border-border" />
+                    <Image src={profile.avatar_url} alt={profile.name} width={48} height={48} unoptimized className="w-12 h-12 rounded-full object-cover shrink-0 border border-border" />
                   ) : (
                     <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center text-lg font-medium text-gray-500 shrink-0 border border-border">
                       {profile.name ? profile.name.charAt(0).toUpperCase() : "?"}

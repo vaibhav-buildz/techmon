@@ -1,35 +1,22 @@
 # Deployment checklist
 
-- [x] Locate the connected GitHub repository, its default `master` branch and the Vercel production deployment.
-- [x] Identify the working production domain and run read-only HTTPS smoke checks.
-- [x] Check environment variable names. The current project inventory lacks `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`.
-- [x] Verify candidate build, dependency audit and targeted SQL regressions locally.
-- [ ] Reconcile the live Supabase catalog with source-controlled migrations, including missing buckets, RPCs, auth trigger expectations and existing roles.
-- [ ] Establish a disposable Supabase stack or separate TechMon test project. Confirm an isolated Vercel preview configuration before authenticated tests.
-- [ ] Run signup, verification, password recovery, Google and GitHub OAuth, account switching and session revocation with disposable accounts.
-- [ ] Verify Storage uploads, legacy private attachment playback, RLS in the actual PostgREST service, Realtime authorization, notifications, concurrency, and cascading deletion.
-- [ ] Implement and verify safe story media cleanup. Configure server credentials on the isolated preview and validate scheduling outside a production mutation.
-- [x] Pass public UI and candidate header checks across Chromium, Firefox and WebKit at two viewport sizes.
-- [ ] Pass repository lint and authenticated data integration gates. Confirm runtime errors and finalize CSP.
-- [ ] Prepare and rehearse rollback of application and database changes together. Reverting only the application would restore code that expects public message media and an older group creation flow.
-- [ ] Confirm the intended production alias and OAuth redirect allowlists. Use the current domain as the baseline for public smoke tests.
-- [ ] Promote only after verified preview results and rollback readiness. Run public-only smoke checks after promotion.
+## Current release gates
 
-Vercel deployment history currently offers prior production rollback candidates. The database rollback procedure and the application-to-database compatibility window remain unverified.
+- [x] Confirm the canonical Vercel domain, pinned deployment, and public smoke results.
+- [x] Keep automatic Git deployments from `master` disabled.
+- [x] Verify all 17 migration checksums and run the disposable schema and Supabase Integration suites.
+- [x] Rehearse recovery of the synthetic migration 14 database, Auth and Storage snapshot and replay later versions in isolation.
+- [ ] Restore TechMon hosted catalog access or obtain a current owner-generated schema export. Review and sign the per-version reconciliation for the empty hosted ledger.
+- [ ] Provision a dedicated backend for authenticated hosted Preview. Confirm the Preview app uses only that backend.
+- [ ] Verify live Google and GitHub consent, hosted SMTP delivery, exact app redirects, and scheduled cleanup credentials on the isolated backend.
+- [ ] Rehearse hosted backup and restore, write protection, private message Storage cutover, Realtime publication and rollback compatibility.
+- [ ] Obtain explicit production approval and execute the [production release runbook](../../docs/deployment.md#production-release-runbook).
 
-## Phase 2
-
-- [x] Restore the dedicated local stack and rehearse candidate migrations.
-- [x] Restore an application-scoped backup into a separate disposable database.
-- [x] Open [draft PR #1](https://github.com/vaibhav-buildz/techmon/pull/1) to `master`.
-- [x] Clear all ESLint errors and document the image warnings.
-- [ ] Provision a distinct hosted Preview backend and verify its resolved settings.
-- [ ] Verify both OAuth providers, hosted email, cleanup credentials and rollback with disposable accounts.
-- [ ] Complete the remaining authenticated UI workflows, reconcile hosted grants and policies, and verify Storage object recovery.
+The [final test report](FINAL_TEST_REPORT.md) and [coverage ledger](FEATURE_TEST_MATRIX.md#phase-3-coverage-ledger) track local coverage. Earlier draft PR and branch checks are recorded in Git history.
 
 ### Hosted Preview dependency
 
-The visible Vercel Supabase URL and anonymous-key entries are shared across Production, Preview and Development. Neither has a branch override. The connected Supabase Free organization has two active projects, Techmon and FormSetu, and no dedicated TechMon test backend. Supabase allows two active Free projects. [Vercel environment scopes](https://vercel.com/docs/environment-variables#preview-environment-variables) · [Supabase Free project limit](https://supabase.com/docs/guides/platform/billing-on-supabase#free-plan)
+The last Vercel inventory showed the Supabase URL and anonymous-key entries shared across Production, Preview and Development, with no branch override. The Phase 4 management API recheck confirmed one Free organization with TechMon and FormSetu active. Cloudpilot is inactive, and resuming it would require a free active slot. No dedicated TechMon test backend is available in the connected organization. A collaborator with a spare Free slot may provide an isolated synthetic project they own, or the owner can supply an existing no-cost host for a dedicated self-hosted Supabase stack. [Vercel environment scopes](https://vercel.com/docs/environment-variables#preview-environment-variables) · [Supabase Free project limit](https://supabase.com/docs/guides/platform/billing-on-supabase#free-plan)
 
 1. Identify an approved, dedicated hosted Supabase project for TechMon Preview. Confirm billing before provisioning any paid capacity.
 2. Apply the reviewed migration manifest on that project, seed synthetic fixtures, and configure test OAuth providers, callback URLs and email delivery there.

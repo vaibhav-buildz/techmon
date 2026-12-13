@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { signIn, test as authenticatedTest } from "./fixtures";
 
 const localApi = "http://127.0.0.1:41421";
 
@@ -166,6 +167,26 @@ test("a simulated OAuth consent denial leaves the browser signed out", async ({ 
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/profile/edit");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+authenticatedTest("an expired cached session renews through local Auth", async ({ page, accounts }) => {
+  await signIn(page, accounts.owner);
+  await page.addInitScript(() => {
+    if (location.pathname !== "/profile/edit") return;
+    const key = Object.keys(localStorage).find(name => name.startsWith("sb-") && name.endsWith("-auth-token"));
+    const stored = key && localStorage.getItem(key);
+    if (key && stored) localStorage.setItem(key, JSON.stringify({ ...JSON.parse(stored), expires_at: 1 }));
+  });
+
+  const refreshed = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.origin === localApi && url.pathname === "/auth/v1/token" &&
+      url.searchParams.get("grant_type") === "refresh_token" && response.ok();
+  });
+  await page.goto("/profile/edit");
+  await refreshed;
+  await expect(page).toHaveURL(/\/profile\/edit$/);
+  await expect(page.getByRole("heading", { name: "Edit Profile" })).toBeVisible();
 });
 
 test("a stale browser session with a revoked refresh token returns to sign-in", async ({ page }) => {
