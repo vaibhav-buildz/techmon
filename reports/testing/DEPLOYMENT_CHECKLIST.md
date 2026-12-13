@@ -33,12 +33,13 @@ The visible Vercel Supabase URL and anonymous-key entries are shared across Prod
 
 1. Identify an approved, dedicated hosted Supabase project for TechMon Preview. Confirm billing before provisioning any paid capacity.
 2. Apply the reviewed migration manifest on that project, seed synthetic fixtures, and configure test OAuth providers, callback URLs and email delivery there.
-3. Set the isolated project's URL and anonymous key on the Vercel Preview branch `testing/production-readiness`. Scope the cleanup secrets to that Preview branch. Redeploy the branch and verify the deployed client and server resolve the test project before running authenticated checks.
+3. Configure the isolated project's URL, anonymous key and cleanup credentials in Vercel Preview scope. Confirm the Production entries keep their current values before deploying. Use a manual Vercel CLI Preview from the verified source revision and check that the browser and cleanup route resolve the isolated project before running authenticated tests. [Vercel Preview environments](https://vercel.com/docs/deployments/environments#preview-environment-pre-production)
 4. Rehearse the application/database recovery sequence on the isolated project. Use the production deployment ID and commit before and after the rehearsal to confirm the live deployment stayed in place.
 
 ### Phase 3 infrastructure options
 
 - **Available now:** Docker locally and GitHub Actions. Both run TechMon's actual Supabase service stack with synthetic fixtures. They are suitable for isolated integration tests and repeatable browser runs.
+- **Managed Free limit:** The two-project cap applies across all organizations where the account is an owner or administrator. Creating another Free organization under this account does not add capacity. [Supabase Free Plan](https://supabase.com/docs/guides/platform/billing-on-supabase#free-plan)
 - **Potential free hosted option:** Self-host Supabase Docker on a dedicated Oracle Cloud Always Free Ampere A1 VM if a tenancy has capacity. Oracle lists the equivalent of two OCPUs and 12 GB RAM, which meets Supabase's documented minimum for Docker. Verify regional capacity, disk allowance, container architecture support, TLS, network restrictions, and idle reclaim before relying on it. No account or resources were provisioned. [Oracle Always Free limits](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [Supabase Docker sizing](https://supabase.com/docs/guides/self-hosting/docker)
 - A hosted PostgreSQL database alone cannot validate TechMon's Supabase Auth, Storage or Realtime contracts. Keep authenticated Vercel Preview tests blocked until they resolve to a dedicated backend.
 

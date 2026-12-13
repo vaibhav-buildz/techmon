@@ -35,3 +35,5 @@ Vercel's Supabase client settings share Production and Preview scope without a b
 ## Verification on master
 
 Following and Explore use stable cursor pagination. The authenticated browser regression passed across the six desktop and mobile configurations. The 14-scenario local Supabase integration suite, unit tests, database tests, lint, type check and production build passed. Lint reported 48 existing image warnings. The dependency audit found zero vulnerabilities at moderate or higher, and five public smoke requests passed against the pinned release.
+
+Migration 17 was applied to the isolated stack. The six browser configurations confirmed that a follower can open an expired story from its author's profile highlight even after the story leaves the feed. All 15 local Supabase integration scenarios passed, including the new visibility checks.

@@ -81,6 +81,29 @@ test("INT-01 authenticated profile edits and archive visibility use the actual D
   assert.equal(result(await sender.api.from("posts").select("id").eq("id", post.id)).length, 1);
 });
 
+test("INT-15 expired story rows remain visible only while the author highlights them", async () => {
+  const story = result(await admin.from("stories").insert({
+    user_id: sender.id,
+    media_url: `${url.origin}/storage/v1/object/public/stories/${sender.id}/${randomUUID()}.png`,
+    media_type: "image",
+    expires_at: new Date(Date.now() - 60_000).toISOString(),
+  }).select("id").single());
+  const storyRows = async (api) => result(await api.from("stories").select("id").eq("id", story.id));
+  assert.deepEqual(await storyRows(sender.api), [story]);
+  assert.deepEqual(await storyRows(outsider.api), []);
+  assert.deepEqual(await storyRows(client()), []);
+
+  const highlight = result(await sender.api.from("highlights")
+    .insert({ user_id: sender.id, title: "Synthetic public highlight" }).select("id").single());
+  result(await sender.api.from("highlight_stories").insert({ highlight_id: highlight.id, story_id: story.id }));
+  assert.deepEqual(await storyRows(outsider.api), [story]);
+  assert.deepEqual(await storyRows(client()), [story]);
+
+  result(await sender.api.from("highlights").delete().eq("id", highlight.id));
+  assert.deepEqual(await storyRows(sender.api), [story]);
+  assert.deepEqual(await storyRows(outsider.api), []);
+});
+
 test("INT-02 newly created groups have an owner membership and private visibility", async () => {
   const group = result(await sender.api.from("groups").insert({ created_by: sender.id, name: "Synthetic private group", is_private: true }).select().single());
   const memberships = result(await sender.api.from("group_members").select("role").eq("group_id", group.id));

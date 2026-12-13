@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { signIn, test } from "./fixtures";
 
-test("a follower sees a published story until it expires", async ({
+test("a follower sees a published story until expiry and can still open its profile highlight", async ({
   page, browser, baseURL, viewport, hasTouch, accounts,
 }) => {
   test.setTimeout(60_000);
@@ -50,6 +50,20 @@ test("a follower sees a published story until it expires", async ({
     await viewer.reload();
     await expect(viewer.getByRole("button", { name: "Add story" })).toBeVisible();
     await expect(story).toHaveCount(0);
+
+    const profilePath = `/profile/${owner.username}`;
+    const highlight = "Pinned story";
+    await page.goto(profilePath);
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByPlaceholder("e.g. Travel, Coding, Events...").fill(highlight);
+    await page.getByRole("button", { name: "Expired", exact: true }).click();
+    await page.getByRole("button", { name: "Create Highlight", exact: true }).click();
+    await expect(page.getByRole("button", { name: highlight, exact: true })).toBeVisible();
+
+    await viewer.goto(profilePath);
+    await viewer.getByRole("button", { name: highlight, exact: true }).click();
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
   } finally {
     await audience.close();
     const bucket = admin.storage.from("stories");
