@@ -1,5 +1,9 @@
 # TechMon deployment
 
+## Source integration and production releases
+
+Vercel Git deployments from `master` are disabled in `vercel.json` while the release gates are open. The retiring `testing/production-readiness` branch also has an explicit rule so the guard can be checked before merging. GitHub Actions runs verification with read-only repository permissions and a disposable Supabase instance. Production migration and promotion are separate operations in the release runbook below. [Vercel Git deployment configuration](https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled)
+
 TechMon runs on Vercel with Supabase Auth, Postgres, Storage, and Realtime. The [public demo](https://techmon-beta.vercel.app/) shows the current production release. The [release-readiness report](../reports/testing/RELEASE_READINESS_REPORT.md) records gates for the remediation candidate.
 
 ## Configure environments
@@ -21,7 +25,7 @@ Set each Supabase Auth Site URL to the corresponding app origin and allow the ex
 
 1. Start with the [local Supabase setup](../supabase/README.md). On an isolated hosted project, verify migration order and run sign-in, recovery, private Storage, Realtime, and story cleanup checks with synthetic data.
 2. For an existing database, review the hosted schema and migration history before deciding how to reconcile the baseline. Rehearse the migration against a representative database and verify a recovery path before changing production. [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
-3. Record verification and review in the existing release PR. Follow the [deployment checklist](../reports/testing/DEPLOYMENT_CHECKLIST.md) and merge after CI, applicable reviews, and the documented release gates are complete.
+3. Record verification and review in the existing PR. Merge source after CI, applicable reviews, and verification of the Git deployment guard. Complete the [deployment checklist](../reports/testing/DEPLOYMENT_CHECKLIST.md) and release gates before an authorized production promotion.
 4. After deployment, check the public routes and monitor Auth and the scheduled cleanup. If rolling back the application, confirm the previous deployment works with the current schema. Follow the rehearsed database recovery plan for schema or data problems.
 
 ## Migration and recovery sequence
