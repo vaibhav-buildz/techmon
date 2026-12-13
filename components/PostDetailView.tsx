@@ -86,7 +86,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
       if (profilesError) throw profilesError;
       const profileMap = new Map(profilesData?.map((p) => [p.id, p]) || []);
 
-      const processedComments = commentsData.map((c) => {
+      const processedComments: CommentResult[] = commentsData.map((c) => {
         const commentLikes = likesData?.filter(l => l.comment_id === c.id) || [];
         const p = profileMap.get(c.user_id);
         return {
@@ -113,7 +113,7 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
         }
       });
 
-      topLevelComments.forEach(c => {
+      processedComments.forEach(c => {
         c.replies = replyMap.get(c.id) || [];
       });
 
@@ -239,7 +239,9 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
       const { error } = await supabase
         .from("comments")
         .delete()
-        .eq("id", commentId);
+        .eq("id", commentId)
+        .select("id")
+        .single();
       
       if (error) throw error;
       
@@ -714,7 +716,6 @@ export default function PostDetailView({ post, handleLike, currentUserId, onClos
                   key={comment.id}
                   comment={comment}
                   currentUserId={currentUserId || null}
-                  postOwnerId={post.user_id}
                   onLike={handleCommentLike}
                   onReplySubmit={handleReplySubmit}
                   onDelete={handleCommentDelete}

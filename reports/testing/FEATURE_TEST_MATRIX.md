@@ -19,7 +19,7 @@ Status applies to the stated expected result and environment. A tested feature h
 | FT-13 | Code snippets | Render a language-specific snippet and copy it | Static inventory only. Rendering and Clipboard API unverified. | BLOCKED |
 | FT-14 | Following and Explore feeds | Display correct sets with stable pagination | Disposable Supabase and six browser configurations verified page continuation, tied and missing timestamps, archived-post filtering, a concurrent insert and request retry. | PASS |
 | FT-15 | Likes | Count likes by visible post | SQL post count passed. Toggle races and duplicate requests remain unverified. | PASS |
-| FT-16 | Comments and replies | Create and remove threaded replies and comment reactions | Cascade definition reviewed. Browser, duplicate and count paths unverified. | BLOCKED |
+| FT-16 | Comments and replies | Create and remove threaded replies and comment reactions | Six local browser configurations verified nested replies, likes, owner-only controls and cascade deletion. | PASS |
 | FT-17 | Reposts, quotes and sharing | Retain the original post and share to supported destinations | Share modal and reference schema inspected. Real interactions unverified. | BLOCKED |
 | FT-18 | Bookmarks and collections | Save and organize with per-user privacy | Owner-scoped schema policies reviewed. Browser lifecycle unverified. | BLOCKED |
 | FT-19 | Follow and unfollow | Update relationship and prevent duplicate follows | Uniqueness constraint inspected. Concurrency and notification behavior unverified. | BLOCKED |
@@ -35,7 +35,7 @@ Status applies to the stated expected result and environment. A tested feature h
 | FT-29 | Job board | Recruiters create jobs and applicants filter them | Forms and schema inspected. Lifecycle and external apply links unverified. | BLOCKED |
 | FT-30 | Applications | Applicant and job poster can access the application | Schema inspected. Role and duplicate behavior unverified. | BLOCKED |
 | FT-31 | Groups and private membership | Create groups atomically, join public groups and enforce privacy | Creator membership, public join, private visibility and membership permissions passed in embedded SQL. Group media and full moderation remain unverified. | PASS |
-| FT-32 | Reporting and moderation queue | Submit reports and resolve them as a moderator | Reports schema and UI inspected. Queue and multi-step action consistency unverified. | BLOCKED |
+| FT-32 | Reporting and moderation queue | Submit reports and resolve them as a moderator | Local browser tests verified report creation, dismissal and reviewed-post deletion, including retry after failed writes. Broader report targets still need browser coverage. | PARTIAL |
 | FT-33 | Platform administration | Authorize administration and preserve normal profile edits | Role checks and scoped moderation updates passed in SQL. Dashboard actions and ban enforcement remain unverified. | PASS |
 | FT-34 | Settings and login activity | Show the correct account's data and protect sign-in history | Routes inspected. Settings and history isolation remain unverified. | BLOCKED |
 | FT-35 | Account deletion | Delete the account if product supports it | No account-deletion flow discovered. | NOT APPLICABLE |
@@ -76,14 +76,14 @@ The original matrix is a historical snapshot. This ledger combines the previousl
 | Feature IDs | Current evidence | Remaining coverage |
 | --- | --- | --- |
 | FT-01, FT-38 | Public smoke and browser navigation on the canonical domain or loopback build, according to the respective suite. | Content and personalization. The deprecated alias remains outside the supported origin. |
-| FT-02, FT-05, FT-06 | Real local sign-in, confirmation, recovery, credential replacement and rejection of an invalid recovery link. | Hosted email delivery and provider settings. |
+| FT-02–FT-06 | Real local sign-in, confirmation, recovery, credential replacement and rejection of an invalid recovery link. An emulated OAuth denial redirects to sign-in and leaves profile editing protected in all six browser configurations. | Real provider consent, hosted email delivery and provider settings. |
 | FT-03, FT-04 | Provider initiation is intercepted. A real local magic-link verifies app callback routing separately. | Google and GitHub consent and denial with test identities. |
 | FT-07, FT-08 | Real local Auth provisions a profile. A stale browser cache plus an actually revoked refresh token returns to sign-in. Two accounts sign in and switch in one browser, and only the current owner can see each profile's edit control. | Manual onboarding, duplicate usernames, simultaneous multi-tab account switching, and natural JWT expiry. |
 | FT-09, FT-10 | Two account sessions verify saving and viewing profile text. Browser text portfolio create, view, edit and delete passes. | Avatar, resume, project media and cross-account project writes. |
 | FT-11, FT-12, FT-13 | The owner creates, edits and deletes a note through the browser. Another account sees the changes. Storage integration checks uploader ownership and MIME restrictions. | Media rendering, upload boundaries and snippet copy. |
 | FT-14 | Authenticated Following and Explore load bounded pages. The browser regression verifies stable ordering, no duplicate items after a concurrent insert, retry, and Following scope. | Hosted smoke check after release. |
 | FT-28 | Search and hashtag queries and screens were inspected. | Browser search, hashtags, empty results and result ordering. |
-| FT-15, FT-16 | The visitor reacts and comments on a note through the browser. The owner sees the persisted comment. | Unlike persistence, duplicate requests and threaded reply lifecycle. |
+| FT-15, FT-16 | Two browser sessions verify nested replies through a reload, like and unlike a reply, and confirm that the comment author's deletion cascades through the entire thread. | Duplicate reaction requests and count display at scale. |
 | FT-17, FT-18 | The browser saves and removes a bookmark, and the local API verifies saved collection isolation. | Repost, quote and share workflows, and custom collection management. |
 | FT-19 | Two accounts verify follow persistence across reload and unfollow. | Duplicate concurrent attempts and notification delivery. |
 | FT-20, FT-21, FT-22 | A browser uploads and publishes an image, a follower renders the image and records a view, and expiration removes it from the feed. The same image remains playable in the author's profile highlight. Local API and Storage verify eligible cleanup and active-media preservation. | Author-side viewer analytics, camera and touch editing. |
@@ -92,7 +92,7 @@ The original matrix is a historical snapshot. This ledger combines the previousl
 | FT-26, FT-27 | Actual API verifies concurrent poll writes, protected notification payloads, and omission of private message inserts from a third account's Realtime stream. | Browser replies, vote, unsend, hide and notification reception. |
 | FT-29, FT-30 | Two accounts verify browser job publishing, filtering, submission, applicant review, editing and deletion. Actual API verifies deduplication and the single poster notification. | External application links, application status management if implemented, and mobile stress or retry cases. |
 | FT-31 | Embedded SQL and actual API verify role boundaries and count privacy. Browser verifies public and private creation, discovery and direct-link denial, public joining, and leaving. | Browser moderator removal, invitations if implemented, and cover lifecycle. |
-| FT-32, FT-33 | Actual API verifies ban enforcement, and the browser rejects restricted sign-in and denies admin access to a normal account. The normal account submits a report, and an admin successfully retries a failed dismissal. | Ban and unban initiated from the dashboard, reviewed content deletion, other report targets and audit trails. |
+| FT-32, FT-33 | The actual API verifies ban enforcement. Browser coverage includes restricted sign-in, admin-route authorization, report submission, dismissal and reviewed-post deletion. A failed content deletion or reviewed status write keeps the report pending for retry. | Dashboard ban and unban, other report targets, simultaneous moderators and audit trails. |
 | FT-34 | Authenticated browser refresh rejection and same-browser account switching checked. | Settings and sign-in history isolation. |
 | FT-35, FT-36 | The audited UI has no corresponding feature. | None identified. |
 | FT-37 | Local API and Storage verify leased cleanup, failed work recovery, and active-story preservation. | Isolated hosted scheduling and operational rollout. |

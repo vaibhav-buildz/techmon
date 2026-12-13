@@ -33,10 +33,13 @@ export const test = base.extend<{
     try {
       await provideAccounts({ owner: await createAccount(), visitor: await createAccount(), admin });
     } finally {
-      const cleaned = await Promise.all(ids.map((id) => admin.auth.admin.deleteUser(id)));
-      for (const result of cleaned) {
-        if (result.error) throw result.error;
+      // Cross-account threads and messages can cascade through both accounts.
+      const errors: Error[] = [];
+      for (const id of ids) {
+        const { error } = await admin.auth.admin.deleteUser(id);
+        if (error) errors.push(error);
       }
+      if (errors.length) throw new AggregateError(errors, "Could not remove local test accounts");
     }
   },
 });

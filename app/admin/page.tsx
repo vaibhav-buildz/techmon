@@ -237,8 +237,12 @@ export default function AdminPage() {
   const deletePost = async (id: string) => {
     if (!confirm("Permanently delete this post?")) return;
     setPostBusy(id);
-    await supabase.from("posts").delete().eq("id", id);
-    setPosts(p => p.filter(x => x.id !== id));
+    const { error } = await supabase.from("posts").delete().eq("id", id);
+    if (error) {
+      alert("Could not delete the post.");
+    } else {
+      setPosts(p => p.filter(x => x.id !== id));
+    }
     setPostBusy("");
   };
 
@@ -256,27 +260,38 @@ export default function AdminPage() {
   };
 
   const nukeReport = async (r: ContentReport) => {
-    if (r.target_type === "user") {
-      if (r.target_id === myId) return alert("Can't modify yourself.");
-      if (!confirm("Ban this reported user account?")) return;
-      setReportBusy(r.id);
-      const { error } = await supabase.rpc("set_profile_moderation", { target_profile: r.target_id, banned_status: true });
-      if (error) {
-        setReportBusy("");
-        return alert("Could not ban the reported account.");
-      }
-      setUsers(p => p.map(u => u.id === r.target_id ? { ...u, is_banned: true } : u));
-      await supabase.from("reports").update({ status: "reviewed" }).eq("id", r.id);
-      setReports(p => p.filter(x => x.id !== r.id));
-      setReportBusy("");
-      return;
-    }
-    if (!confirm(`Delete this ${r.target_type}?`)) return;
+    const isUser = r.target_type === "user";
+    if (isUser && r.target_id === myId) return alert("Can't modify yourself.");
+    if (!confirm(isUser ? "Ban this reported user account?" : `Delete this ${r.target_type}?`)) return;
     setReportBusy(r.id);
-    await supabase.from(r.target_type === "post" ? "posts" : "comments").delete().eq("id", r.target_id);
-    await supabase.from("reports").update({ status: "reviewed" }).eq("id", r.id);
-    setReports(p => p.filter(x => x.id !== r.id));
-    setReportBusy("");
+    setReportError("");
+    try {
+      if (isUser) {
+        const { error } = await supabase.rpc("set_profile_moderation", { target_profile: r.target_id, banned_status: true });
+        if (error) {
+          setReportError("Could not ban the reported account.");
+          return;
+        }
+        setUsers(p => p.map(u => u.id === r.target_id ? { ...u, is_banned: true } : u));
+      } else {
+        const table = r.target_type === "post" ? "posts" : "comments";
+        const { error } = await supabase.from(table).delete().eq("id", r.target_id);
+        if (error) {
+          setReportError(`Could not delete the reported ${r.target_type}.`);
+          return;
+        }
+      }
+
+      const { error } = await supabase.from("reports").update({ status: "reviewed" })
+        .eq("id", r.id).eq("status", "pending").select("id").single();
+      if (error) {
+        setReportError("Could not mark the report reviewed. Refresh or try again.");
+      } else {
+        setReports(p => p.filter(x => x.id !== r.id));
+      }
+    } finally {
+      setReportBusy("");
+    }
   };
 
   const refresh = () => {

@@ -157,6 +157,17 @@ test("an invalid local recovery token stays on the rejected-link screen", async 
   await expect(page.getByRole("button", { name: "Reset Password", exact: true })).toHaveCount(0);
 });
 
+test("a simulated OAuth consent denial leaves the browser signed out", async ({ page }) => {
+  await page.route("https://**/*", route => route.abort("blockedbyclient"));
+  const error = new URLSearchParams({
+    error: "access_denied", error_code: "access_denied", error_description: "Synthetic provider denial",
+  });
+  await page.goto(`/auth/callback#${error}`);
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/profile/edit");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("a stale browser session with a revoked refresh token returns to sign-in", async ({ page }) => {
   const serviceKey = process.env.TECHMON_TEST_SERVICE_KEY;
   if (!serviceKey) throw new Error("Missing local TechMon service role key");

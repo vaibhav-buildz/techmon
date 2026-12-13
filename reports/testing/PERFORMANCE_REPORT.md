@@ -56,3 +56,12 @@ The 200-ID authorization fixture passed three targeted reruns with the browser s
 ## Stable feed cursor
 
 Following and Explore request up to 25 rows and display at most 24 per page. On 13 December 2026, a rollback-only fixture of 2,400 synthetic posts with 25% archived rows, repeated timestamps and some missing timestamps exercised the new query shape under the authenticated role. The first page took 1.021 ms with 41 shared buffers. The next page took 0.478 ms with 36 shared buffers. Both used a sequential scan and top-N sort. These are individual database executions. Browser request timings and plans at production volumes remain open.
+
+Five fresh Chromium visits per viewport loaded Following and clicked **Load more posts** with 2,400 synthetic rows, including 25% archived rows and repeated or missing timestamps. The mobile run used 4× CPU throttling and a 100 ms network latency setting, with 1.6 Mbps download and 0.75 Mbps upload. The first and next request timings cover the posts queries in the browser, and the Web Vitals cover the full page and one interaction.
+
+| Lab setup | First posts request, median | Next posts request, median | LCP, median | INP, median | CLS, median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop, 1440×900 | 31 ms | 16 ms | 700 ms | 24 ms | 0.030 |
+| Mobile, 390×844, throttled | 174 ms | 162 ms | 4,132 ms | 48 ms | 0.141 |
+
+Mobile LCP ranged from 3,920 to 4,720 ms. These are loopback lab measurements. Production field metrics and production-volume query plans remain open.

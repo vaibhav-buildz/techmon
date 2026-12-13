@@ -55,3 +55,66 @@ test("a report stays pending after a failed dismissal and can be retried by an a
     await reporterContext.close();
   }
 });
+
+test("report resolution surfaces a failed delete or status update and can safely retry", async ({ page, accounts }) => {
+  test.setTimeout(60_000);
+  const { owner, visitor, admin } = accounts;
+  const role = await admin.from("profiles").update({ is_admin: true }).eq("id", owner.id).select("id").single();
+  if (role.error) throw role.error;
+  const post = await admin.from("posts").insert({
+    user_id: visitor.id, content: "Synthetic reported post", type: "note",
+  }).select("id").single();
+  if (post.error) throw post.error;
+  const report = await admin.from("reports").insert({
+    reporter_id: owner.id, target_id: post.data.id, target_type: "post", reason: "spam",
+  }).select("id").single();
+  if (report.error) throw report.error;
+
+  await signIn(page, owner);
+  await page.goto("/admin");
+  await page.getByRole("navigation").getByRole("button", { name: /^Reports/ }).click();
+  const item = page.getByRole("article", { name: `Report #${report.data.id.slice(0, 8)}` });
+  await expect(item).toBeVisible();
+
+  async function failNextWrite(table: string, method: string, targetId: string) {
+    const matches = (url: URL) => url.pathname === `/rest/v1/${table}` && url.searchParams.get("id") === `eq.${targetId}`;
+    await page.route(matches, async route => {
+      if (route.request().method() === method) {
+        await page.unroute(matches);
+        await route.fulfill({ status: 400, json: { message: "Synthetic write failure" } });
+        return;
+      }
+      await route.fallback();
+    });
+  }
+
+  async function resolveReport() {
+    page.once("dialog", dialog => dialog.accept());
+    await item.getByRole("button", { name: "Delete", exact: true }).click();
+  }
+
+  async function checkRows(postCount: number, status: string) {
+    const target = await admin.from("posts").select("id").eq("id", post.data!.id);
+    if (target.error) throw target.error;
+    expect(target.data).toHaveLength(postCount);
+    const saved = await admin.from("reports").select("status").eq("id", report.data!.id).single();
+    if (saved.error) throw saved.error;
+    expect(saved.data.status).toBe(status);
+  }
+
+  await failNextWrite("posts", "DELETE", post.data.id);
+  await resolveReport();
+  await expect(page.getByRole("alert").filter({ hasText: "Could not delete the reported post." })).toBeVisible();
+  await expect(item).toBeVisible();
+  await checkRows(1, "pending");
+
+  await failNextWrite("reports", "PATCH", report.data.id);
+  await resolveReport();
+  await expect(page.getByRole("alert").filter({ hasText: "Could not mark the report reviewed." })).toBeVisible();
+  await expect(item).toBeVisible();
+  await checkRows(0, "pending");
+
+  await resolveReport();
+  await expect(item).toHaveCount(0);
+  await checkRows(0, "reviewed");
+});

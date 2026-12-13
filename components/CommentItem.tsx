@@ -30,11 +30,10 @@ type Props = {
   onLike: (commentId: string, currentlyLiked: boolean) => void;
   onReplySubmit: (parentId: string, content: string) => Promise<void>;
   onDelete: (commentId: string) => void;
-  postOwnerId: string;
   isReply?: boolean;
 };
 
-export default function CommentItem({ comment, currentUserId, postOwnerId, onLike, onReplySubmit, onDelete, isReply = false }: Props) {
+export default function CommentItem({ comment, currentUserId, onLike, onReplySubmit, onDelete, isReply = false }: Props) {
   const [isReplying, setIsReplying] = useState(false);
   const [replyContent, setReplyContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -115,7 +114,7 @@ export default function CommentItem({ comment, currentUserId, postOwnerId, onLik
                       onClick={() => setShowMenu(false)}
                     />
                     <div className="absolute right-0 mt-1 w-32 bg-surface border border-border shadow-lg rounded-xl overflow-hidden z-50 py-1">
-                      {(currentUserId === comment.user_id || currentUserId === postOwnerId) ? (
+                      {currentUserId === comment.user_id ? (
                         <button
                           onClick={handleDeleteClick}
                           className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-50 flex items-center gap-2 transition-colors"
@@ -143,7 +142,8 @@ export default function CommentItem({ comment, currentUserId, postOwnerId, onLik
 
           {/* Action Row */}
           <div className="flex items-center gap-4 mt-2">
-            <button 
+            <button
+              aria-label={comment.isLikedByMe ? "Unlike comment" : "Like comment"}
               onClick={() => onLike(comment.id, comment.isLikedByMe || false)}
               className={`flex items-center gap-1.5 text-xs font-medium focus:outline-none transition-colors ${comment.isLikedByMe ? 'text-accent' : 'text-gray-400 hover:text-accent'}`}
             >
@@ -175,6 +175,7 @@ export default function CommentItem({ comment, currentUserId, postOwnerId, onLik
               />
               <button
                 type="submit"
+                aria-label="Send reply"
                 disabled={!replyContent.trim() || isSubmitting}
                 className="shrink-0 p-1.5 bg-accent text-white rounded-lg hover:bg-accent/90 disabled:opacity-50 transition-colors"
               >
@@ -204,7 +205,6 @@ export default function CommentItem({ comment, currentUserId, postOwnerId, onLik
                   key={reply.id}
                   comment={reply}
                   currentUserId={currentUserId}
-                  postOwnerId={postOwnerId}
                   onLike={onLike}
                   onReplySubmit={onReplySubmit}
                   onDelete={onDelete}
