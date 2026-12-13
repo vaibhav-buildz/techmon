@@ -83,3 +83,11 @@ Two additional authenticated scenarios each passed in all six browser configurat
 ### Group-count concurrency follow-up
 
 The group directory regression reproduced the database timeout on the restarted local stack under concurrent browser load. Migration 16 passed three targeted retries and the full 14-scenario integration suite during browser activity. The same regression continued to verify exact public counts and hide private groups from outsiders. See the [performance report](PERFORMANCE_REPORT.md#phase-3-local-api-and-browser-measurements).
+
+## Default-branch verification, 14 December 2026
+
+Application revision `adbdf62` passed 138 authenticated and 48 public Playwright executions across Chromium, Firefox and WebKit at two viewport sizes. All 15 integration scenarios passed against the disposable Supabase stack. They cover signed access for new and legacy private message attachments, Realtime delivery, concurrent polling and story cleanup that preserves highlighted media. TypeScript, the production build, unit and embedded database tests passed. The dependency audit reported zero vulnerabilities. Lint reported zero errors and 48 image warnings. [GitHub Actions run](https://github.com/vaibhav-buildz/techmon/actions/runs/49153222872)
+
+The media test verified PNG and WebM upload and removal in all six configurations. Chromium and Firefox confirmed the intrinsic video dimensions. WebKit confirmed the video element source and the bytes served by Storage. WebKit playback remains unverified.
+
+Five public smoke requests passed against the pinned production release `f364650`. The [database audit](DATABASE_AUDIT.md#hosted-migration-disposition) records the 17-migration local rehearsal and the read-only hosted findings. Live provider completion, hosted email, isolated hosted Preview and managed recovery remain open.
