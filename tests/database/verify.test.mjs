@@ -73,16 +73,19 @@ test("forward migration preserves records on a modeled populated legacy schema",
     await bootstrap(legacy, baseline);
     await legacy.exec(await readSql("tests/database/legacy-baseline.sql"));
     await applyForward(legacy, migrations);
+    await legacy.exec(`insert into auth.users (id, email) values
+      ('80000000-0000-0000-0000-000000000008', 'legacy-new@example.test')`);
     const { rows } = await legacy.query(`
       select
         (select count(*)::int from auth.users) as users,
+        (select count(*)::int from public.profiles where username in ('legacy_owner','legacy_viewer','legacy-new_8000')) as profiles,
         (select count(*)::int from public.messages where reply_to_id is not null and not deleted) as replies,
         (select count(*)::int from public.group_members where role='admin' and joined_at='2024-01-01'::timestamptz) as memberships,
         (select count(*)::int from public.story_views where viewed_at='2024-01-02'::timestamptz) as story_views,
         (select not public from storage.buckets where id='messages') as private_messages,
         (select count(*)::int from storage.buckets where id in ('groups','projects') and file_size_limit=52428800) as media_buckets,
         (select count(*)::int from pg_publication_tables where pubname='supabase_realtime' and tablename in ('messages','notifications')) as realtime`);
-    assert.deepEqual(rows, [{ users: 2, replies: 1, memberships: 1, story_views: 1, private_messages: true, media_buckets: 2, realtime: 2 }]);
+    assert.deepEqual(rows, [{ users: 3, profiles: 3, replies: 1, memberships: 1, story_views: 1, private_messages: true, media_buckets: 2, realtime: 2 }]);
   } finally {
     await legacy.close();
   }

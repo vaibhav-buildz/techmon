@@ -141,7 +141,7 @@ export default function LoginPage() {
             </Link>
             <div>
               <h2 className="text-3xl font-heading font-bold text-heading tracking-tight">Welcome back</h2>
-              <p className="text-sm font-sans text-muted mt-1">Sign in to your publication account</p>
+              <p className="text-sm font-sans text-gray-600 mt-1">Sign in to your publication account</p>
             </div>
           </div>
 
@@ -190,7 +190,7 @@ export default function LoginPage() {
                 <div className="w-full border-t border-border"></div>
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-surface px-3 font-mono text-[11px] uppercase tracking-wider text-muted">Or with email</span>
+                <span className="bg-surface px-3 font-mono text-[11px] uppercase tracking-wider text-gray-600">Or with email</span>
               </div>
             </div>
 
@@ -246,7 +246,7 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <p className="text-center font-sans text-sm text-muted pt-2">
+            <p className="text-center font-sans text-sm text-gray-600 pt-2">
               Don&apos;t have an account?{" "}
               <Link href="/signup" className="text-accent hover:underline font-semibold">
                 Sign up
