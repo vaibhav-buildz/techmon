@@ -23,3 +23,4 @@ Phase 3 restored all 14 local migration-history records from the offline databas
 | 15 | 20261212170258_bound_group_member_count_visibility.sql | d36938cccca09ab55e2545b290e9df8f397efc81a13b9ec26ad351ddc1e0cf84 |
 | 16 | 20261213111256_isolate_group_count_lookups.sql | f5e155f6927a2de79d023793654737a203a9227c70b6d6eef56bdb2ff3bbeaa3 |
 | 17 | 20261213114513_allow_reading_expired_highlight_stories.sql | ffe6903494e52fe950175f5c2ce3016e118a2b10452c13fd58ff767455652be9 |
+| 18 | 20261214173000_clean_orphan_message_attachments.sql | b724fd32dcd56aacba4f66bd9724cb44097f1d8fecd957e84da5a93ee41c37cc |

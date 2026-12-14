@@ -4,6 +4,16 @@
 
 Vercel Git deployments from `master` are disabled in `vercel.json` while the release gates are open. The rule was verified before and after merging PR #1. GitHub Actions runs verification with read-only repository permissions and a disposable Supabase instance. Production migration and promotion are separate operations in the release runbook below. [Vercel Git deployment configuration](https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled)
 
+## Message attachment cleanup
+
+Apply migration 18 on the isolated rehearsal backend before running `/api/cron/cleanup-message-attachments`. The job is scheduled daily at 03:15 UTC and uses the existing `CRON_SECRET` and server-only `SUPABASE_SERVICE_ROLE_KEY`. The first invocation belongs in the approved release sequence after verifying the migration and a signed attachment download. [Vercel cron security](https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs)
+
+The job only claims objects in the private `messages` bucket whose UUID-shaped object name starts with the Storage owner's ID, where both creation and last update are at least 24 hours old and no message references the object. Canonical keys and supported legacy public URL references are checked, including percent-encoded folder separators. Existing rows that refer to an attachment protect it even if the message is unsent.
+
+Storage upload checks, message writes and cleanup claims share a transaction lock per path. The cleanup job skips locked paths and rechecks references after acquiring the lock. Each claim reserves the path permanently. The service removes bytes through the Storage API and records completion under its five-minute lease. An expired lease can retry safely even if the earlier worker removed the bytes. Keep the queue table and its completed records when rolling back the application. Pause the scheduled job before restoring database and Storage snapshots together. Keep message objects immutable and avoid service-role overwrites of reserved keys.
+
+Objects with unfamiliar names or missing or mismatched ownership are outside automatic cleanup. Partial provider uploads that never appear in the Storage catalog are managed by the underlying Storage service. Verify hosted cleanup scheduling and managed Storage behavior separately before production release. [Supabase Storage schema guidance](https://supabase.com/docs/guides/storage/schema/design)
+
 TechMon runs on Vercel with Supabase Auth, Postgres, Storage, and Realtime. The [public demo](https://techmon-beta.vercel.app/) shows the current production release. The [release-readiness report](../reports/testing/RELEASE_READINESS_REPORT.md) records gates for the remediation candidate.
 
 ## Configure environments

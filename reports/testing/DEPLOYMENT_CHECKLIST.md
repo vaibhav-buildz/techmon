@@ -4,7 +4,7 @@
 
 - [x] Confirm the canonical Vercel domain, pinned deployment, and public smoke results.
 - [x] Keep automatic Git deployments from `master` disabled.
-- [x] Verify all 17 migration checksums and run the disposable schema and Supabase Integration suites.
+- [x] Verify all 18 migration checksums and run the disposable schema and relevant Supabase integration tests.
 - [x] Rehearse recovery of the synthetic migration 14 database, Auth and Storage snapshot and replay later versions in isolation.
 - [x] Refresh hosted catalog evidence through read-only access.
 - [x] Prepare the [isolated backend and Preview commands](../../docs/isolated-hosted-verification.md) and verify the local manifest and target guards.

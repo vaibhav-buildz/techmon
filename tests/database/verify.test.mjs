@@ -23,10 +23,14 @@ async function bootstrap(database, baselineFile) {
     create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
     create schema storage;
     create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-    create table storage.objects (bucket_id text, name text, owner_id text);
+    create table storage.objects (
+      bucket_id text, name text, owner_id text,
+      created_at timestamptz default now(), updated_at timestamptz default now()
+    );
     alter table storage.objects enable row level security;
     grant usage on schema auth, storage to authenticated, anon, service_role;
     grant select, insert, delete on storage.objects to authenticated, anon;
+    grant select on storage.objects to service_role;
     alter default privileges grant select, insert, update, delete on tables to anon, authenticated, service_role;
     alter default privileges grant execute on functions to anon, authenticated, service_role;
     create publication supabase_realtime;
@@ -56,6 +60,7 @@ for (const [label, path] of [
   ["DB-01–DB-08 profile moderation, post archives and cleanup permissions", "profile-and-archive.sql"],
   ["DB-09–DB-14 private attachments and scoped aggregate functions", "message-and-counts.sql"],
   ["DB-15–DB-19 group visibility and memberships", "group-memberships.sql"],
+  ["Message attachment ownership, grace period, references and cleanup leases", "message-attachment-cleanup.sql"],
 ]) {
   test(label, async () => {
     try {

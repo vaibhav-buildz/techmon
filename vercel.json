@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/cleanup-stories",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/cleanup-message-attachments",
+      "schedule": "15 3 * * *"
     }
   ]
 }

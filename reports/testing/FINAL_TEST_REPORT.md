@@ -120,3 +120,9 @@ All 17 migration checksums and the isolated target guards passed locally. The [h
 - The open attachment menu and conversation passed the configured axe-core WCAG A and AA rules at 320 and 1,440 px with no horizontal overflow. The fixes named icon-only links, gave the conversation history a keyboard focus target and increased contrast for muted text.
 - Ten image lint warnings remain after converting three fixed-layout previews and profile images. Signed or variably sized media retain direct native rendering.
 - Physical-device testing, live OAuth, hosted SMTP and production database compatibility require separate verification. See the [release gates](RELEASE_READINESS_REPORT.md) and the [mobile feed measurements](PERFORMANCE_REPORT.md#mobile-feed-follow-up).
+
+## Server-side attachment orphan cleanup
+
+Migration 18 adds a 24-hour grace period, owner and message reference checks, per-path transaction locks and retryable cleanup leases. Local PostgreSQL and Supabase Storage tests use synthetic files to verify that concurrent workers claim each orphan once, that upload and message locks defer deletion, and that valid, recent and ownership-mismatched objects survive. The authenticated cron removes abandoned files and retries successfully when a prior attempt deleted Storage bytes without recording completion. Authenticated application users cannot claim cleanup or reuse a collected path.
+
+The local Docker test is opt-in with `TECHMON_TEST_LOCAL_ORPHANS=1`. Run `node --test tests/integration/message-attachment-cleanup.test.mjs` with the existing isolated stack's loopback URL and test keys. The [deployment runbook](../../docs/deployment.md#message-attachment-cleanup) covers the scheduled job and operational limits.
