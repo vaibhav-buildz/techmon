@@ -6,6 +6,8 @@ import type { User } from "@supabase/supabase-js";
 import { useEffect, useEffectEvent, useState, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { documentAccept, messageFileFormat, type MessageFileKind } from "@/lib/message-files";
+import { removeMessageFile, retryMessageFileCleanup } from "@/lib/message-file-cleanup";
 import { Conversation, Message } from "@/lib/types";
 import Link from "next/link";
 import {
@@ -83,6 +85,14 @@ export default function MessagesPage() {
   const activeConversationId = searchParams.get("conversation");
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const ownerId = currentUser?.id;
+  useEffect(() => {
+    if (!ownerId) return;
+    const retry = () => { void retryMessageFileCleanup(ownerId); };
+    retry();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [ownerId]);
   const [conversations, setConversations] = useState<ConversationWithDetails[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,8 +101,9 @@ export default function MessagesPage() {
 
   // Media & Attachment States
   const [mediaFile, setMediaFile] = useState<File | Blob | null>(null);
-  const [mediaType, setMediaType] = useState<"image" | "video" | "document" | "audio" | "contact_share" | "poll" | null>(null);
+  const [mediaType, setMediaType] = useState<MessageFileKind | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const pendingAttachment = useRef<{ file: Blob; conversationId: string; id: string; uploaded: boolean } | null>(null);
   const [docName, setDocName] = useState<string>("");
   const [docSize, setDocSize] = useState<number>(0);
   
@@ -100,6 +111,11 @@ export default function MessagesPage() {
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<{ conversationId: string; message: string } | null>(null);
+  useEffect(() => {
+    return () => {
+      if (mediaPreview?.startsWith("blob:")) URL.revokeObjectURL(mediaPreview);
+    };
+  }, [mediaPreview]);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -422,10 +438,10 @@ export default function MessagesPage() {
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-        setMediaFile(audioBlob);
-        setMediaType("audio");
-        setMediaPreview(URL.createObjectURL(audioBlob));
+        const audioBlob = new Blob(audioChunksRef.current, {
+          type: mediaRecorder.mimeType || audioChunksRef.current[0]?.type,
+        });
+        selectAttachment(audioBlob, "audio");
         stream.getTracks().forEach(track => track.stop());
       };
 
@@ -483,7 +499,7 @@ export default function MessagesPage() {
     if (!currentUser || !activeConversationId || isSending) return;
 
     const submittedDraft = newMessage;
-    const content = customPayload ? customPayload.content : submittedDraft.trim();
+    const content = customPayload ? customPayload.content : submittedDraft.trim() || docName;
     const currentMediaType = customPayload ? customPayload.media_type : mediaType;
     const currentMediaFile = customPayload ? null : mediaFile;
     const replyToId = replyingTo ? replyingTo.id : undefined;
@@ -494,40 +510,37 @@ export default function MessagesPage() {
     setSendError(null);
 
     let uploadedMediaUrl = customPayload?.media_url || null;
+    let attachmentId: string | undefined;
 
-    // Handle File Uploads for image, video, document, audio
-    if (currentMediaFile && !uploadedMediaUrl) {
-      let fileExt = "bin";
-      if (currentMediaType === "video") fileExt = "mp4";
-      else if (currentMediaType === "image") fileExt = "jpg";
-      else if (currentMediaType === "audio") fileExt = "webm";
-      else if (currentMediaType === "document" && docName) {
-        const extension = docName.split(".").pop();
-        fileExt = extension && /^[a-z0-9]{1,12}$/i.test(extension) ? extension : "bin";
-      }
-
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
-      const filePath = `${currentUser.id}/${fileName}`;
-
-      let contentType = currentMediaFile.type || "application/octet-stream";
-      if (currentMediaType === "video" && !currentMediaFile.type) contentType = "video/mp4";
-      if (currentMediaType === "image" && !currentMediaFile.type) contentType = "image/jpeg";
-      if (currentMediaType === "audio" && !currentMediaFile.type) contentType = "audio/webm";
-
-      const { error: uploadError } = await supabase.storage
-        .from("messages")
-        .upload(filePath, currentMediaFile, { contentType });
-
-      if (uploadError) {
-        console.error("Storage upload error:", uploadError);
-        setSendError({ conversationId: activeConversationId, message: "Attachment upload failed. Try sending it again." });
+    if (currentMediaFile && mediaType && !uploadedMediaUrl) {
+      const format = messageFileFormat(currentMediaFile, mediaType);
+      if (format.error) {
+        setSendError({ conversationId: activeConversationId, message: format.error });
         setIsSending(false);
         return;
+      }
+      const previous = pendingAttachment.current;
+      const attempt = previous?.file === currentMediaFile && previous.conversationId === activeConversationId
+        ? previous
+        : { file: currentMediaFile, conversationId: activeConversationId, id: crypto.randomUUID(), uploaded: false };
+      pendingAttachment.current = attempt;
+      attachmentId = attempt.id;
+      const filePath = `${currentUser.id}/${attempt.id}.${format.extension}`;
+      if (!attempt.uploaded) {
+        const bucket = supabase.storage.from("messages");
+        const { error } = await bucket.upload(filePath, currentMediaFile, { contentType: format.contentType });
+        // The first upload may have reached Storage before its response was lost.
+        if (error && !(await bucket.exists(filePath).then(result => result.data, () => false))) {
+          setSendError({ conversationId: activeConversationId, message: "Attachment upload failed. Try sending it again." });
+          setIsSending(false);
+          return;
+        }
+        attempt.uploaded = true;
       }
       uploadedMediaUrl = filePath;
     }
 
-    const tempId = `temp-${Date.now()}`;
+    const tempId = `temp-${attachmentId ?? crypto.randomUUID()}`;
     const tempMediaUrl = mediaPreview;
     const previousPreview = conversations.find(c => c.id === activeConversationId)?.lastMessage;
 
@@ -546,14 +559,7 @@ export default function MessagesPage() {
     
     setMessages(prev => [...prev, optimisticMsg]);
     
-    // Clear local states
-    setMediaFile(null);
-    setMediaPreview(null);
-    setMediaType(null);
-    setDocName("");
-    setDocSize(0);
     setShowAttachmentMenu(false);
-    setReplyingTo(null);
     
     setConversations(prev => {
       const updated = prev.map(c => {
@@ -571,9 +577,10 @@ export default function MessagesPage() {
     });
 
     // Insert Message Row
-    const { error, data } = await supabase
+    const result = await supabase
       .from("messages")
       .insert({
+        ...(attachmentId && { id: attachmentId }),
         conversation_id: activeConversationId,
         sender_id: currentUser.id,
         content,
@@ -584,15 +591,31 @@ export default function MessagesPage() {
       .select()
       .single();
 
-    if (error) {
-      console.error("Failed to send message", error);
+    let data = result.data;
+    if (result.error && attachmentId && uploadedMediaUrl) {
+      // Recover a committed send without duplicating it or deleting the attachment.
+      const existing = await supabase.from("messages").select().eq("id", attachmentId).maybeSingle();
+      data = existing.data;
+      if (!existing.error && !data && result.status >= 400 && result.status < 500
+        && ![408, 409, 425, 429].includes(result.status)) {
+        await removeMessageFile(currentUser.id, uploadedMediaUrl);
+        pendingAttachment.current = null;
+      }
+    }
+    if (!data) {
+      console.error("Failed to send message", result.error);
       setMessages(prev => prev.filter(m => m.id !== tempId));
       setConversations(prev => prev.map(conversation => conversation.id === activeConversationId && conversation.lastMessage?.id === tempId
         ? { ...conversation, lastMessage: previousPreview }
         : conversation));
       setSendError({ conversationId: activeConversationId, message: "The message could not be sent." });
-    } else if (data) {
-      if (!customPayload) setNewMessage(draft => draft === submittedDraft ? "" : draft);
+    } else {
+      if (!customPayload) {
+        setNewMessage(draft => draft === submittedDraft ? "" : draft);
+        cancelMedia();
+      }
+      pendingAttachment.current = null;
+      setReplyingTo(null);
       setMessages(prev => prev.some(m => m.id === data.id)
         ? prev.filter(m => m.id !== tempId)
         : prev.map(m => m.id === tempId ? data as Message : m));
@@ -678,7 +701,7 @@ export default function MessagesPage() {
         const filePath = messageAttachmentPath(msg.media_url, msg.sender_id);
 
         if (filePath) {
-          await supabase.storage.from("messages").remove([filePath]);
+          await removeMessageFile(msg.sender_id, filePath);
         }
       } catch (err) {
         console.error("Error deleting message attachment from storage:", err);
@@ -722,35 +745,39 @@ export default function MessagesPage() {
     }
   };
 
-  // Image/Video selection
+  const selectAttachment = (file: Blob, kind: MessageFileKind, name = "") => {
+    if (!activeConversationId || isSending) return;
+    const format = messageFileFormat(file, kind);
+    if (format.error) {
+      setSendError({ conversationId: activeConversationId, message: format.error });
+      return;
+    }
+    setSendError(null);
+    setMediaFile(file);
+    setMediaType(kind);
+    setDocName(name);
+    setDocSize(file.size);
+    setMediaPreview(kind === "document" ? name : URL.createObjectURL(file));
+    setShowAttachmentMenu(false);
+  };
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setMediaFile(file);
-      setMediaType(file.type.startsWith("video/") ? "video" : "image");
-      setMediaPreview(URL.createObjectURL(file));
-      setShowAttachmentMenu(false);
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) {
+      const kind = file.type.startsWith("audio/") ? "audio" : file.type.startsWith("video/") ? "video" : "image";
+      selectAttachment(file, kind);
     }
   };
 
-  // Document selection
   const handleDocSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setMediaFile(file);
-      setMediaType("document");
-      setDocName(file.name);
-      setDocSize(file.size);
-      setMediaPreview(file.name);
-      setShowAttachmentMenu(false);
-    }
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) selectAttachment(file, "document", file.name);
   };
 
-  // Camera capture
   const handleCameraCapture = (blob: Blob, type: "image" | "video") => {
-    setMediaFile(blob);
-    setMediaType(type);
-    setMediaPreview(URL.createObjectURL(blob));
+    selectAttachment(blob, type);
     setIsCameraModalOpen(false);
   };
 
@@ -863,7 +890,7 @@ export default function MessagesPage() {
                                 {getMessageSnippet(convo.lastMessage)}
                               </>
                             ) : (
-                              <span className="italic text-gray-400">New conversation</span>
+                              <span className="italic text-gray-600">New conversation</span>
                             )}
                           </p>
                           {convo.unreadCount > 0 && (
@@ -881,7 +908,7 @@ export default function MessagesPage() {
       </div>
 
       {/* Right Panel: Active Chat */}
-      <div className={`flex-1 bg-background flex flex-col relative ${!activeConversationId ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`min-w-0 flex-1 bg-background flex flex-col relative ${!activeConversationId ? 'hidden md:flex' : 'flex'}`}>
         {!activeConversationId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-background">
             <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
@@ -894,7 +921,7 @@ export default function MessagesPage() {
           <>
             {/* Chat Header */}
             <div className="h-14 shrink-0 border-b border-border bg-surface px-4 flex items-center gap-3 z-10">
-              <Link href="/messages" className="md:hidden p-2 -ml-2 rounded-full hover:bg-gray-100 text-body">
+              <Link href="/messages" aria-label="Back to conversations" className="md:hidden p-2 -ml-2 rounded-full hover:bg-gray-100 text-body">
                 <ArrowLeft className="w-5 h-5" />
               </Link>
               <Link href={`/profile/${activeConversation.otherUser.username || activeConversation.otherUser.id}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
@@ -912,9 +939,10 @@ export default function MessagesPage() {
             </div>
 
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div role="region" aria-label="Conversation messages" tabIndex={0}
+              className="flex-1 overflow-y-auto p-4 space-y-4 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent">
               {messages.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-gray-400 text-sm">
+                <div className="h-full flex items-center justify-center text-gray-600 text-sm">
                   Say hi to {activeConversation.otherUser.name}!
                 </div>
               ) : (
@@ -926,7 +954,7 @@ export default function MessagesPage() {
                   return (
                     <div key={msg.id} id={`msg-${msg.id}`} className="flex flex-col transition-all duration-300">
                       {showTimestamp && (
-                        <div className="text-center my-3 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
+                        <div className="text-center my-3 text-[11px] font-medium text-gray-600 uppercase tracking-wider">
                           {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </div>
                       )}
@@ -936,7 +964,7 @@ export default function MessagesPage() {
                         {isMine && !msg.deleted && (
                           <button
                             onClick={() => setContextMenuMsg({ msg })}
-                            className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full hover:bg-gray-100 text-gray-400 transition-opacity"
+                            className="p-1.5 rounded-full hover:bg-gray-100 text-gray-600 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
                             title="Message options"
                           >
                             <MoreVertical className="w-4 h-4" />
@@ -1011,7 +1039,7 @@ export default function MessagesPage() {
                                   const myVote = currentUser ? votesObj[currentUser.id] : undefined;
 
                                   return (
-                                    <div className={`p-3 rounded-xl border flex flex-col gap-3 min-w-[260px] max-w-full ${
+                                    <div className={`p-3 rounded-xl border flex flex-col gap-3 w-64 max-w-full ${
                                       isMine ? 'bg-white/10 border-white/20 text-white' : 'bg-white border-border text-heading'
                                     }`}>
                                       <div className="flex items-center gap-2">
@@ -1077,7 +1105,7 @@ export default function MessagesPage() {
                               })()}
 
                               {/* Standard Text Content */}
-                              {msg.content && msg.media_type !== "poll" && (
+                              {msg.content && msg.media_type !== "poll" && msg.media_type !== "document" && (
                                 <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                               )}
                             </>
@@ -1133,7 +1161,7 @@ export default function MessagesPage() {
 
               {/* Media Preview Box */}
               {mediaPreview && (
-                <div className="mb-3 relative inline-block">
+                <div className="mb-3 relative inline-block max-w-full">
                   <div className="p-3 rounded-xl border border-border bg-gray-100 flex items-center gap-3">
                     {mediaType === "video" ? (
                       <video src={mediaPreview} className="w-16 h-16 object-cover rounded-lg" />
@@ -1145,9 +1173,9 @@ export default function MessagesPage() {
                         <span className="font-medium">Voice Note Ready</span>
                       </div>
                     ) : mediaType === "document" ? (
-                      <div className="flex items-center gap-3">
-                        <FileText className="w-8 h-8 text-[#DC2626]" />
-                        <div>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <FileText className="w-8 h-8 shrink-0 text-[#DC2626]" />
+                        <div className="min-w-0">
                           <div className="text-sm font-semibold text-heading max-w-xs truncate">{docName}</div>
                           <div className="text-xs text-gray-500 font-mono">{formatBytes(docSize)}</div>
                         </div>
@@ -1156,6 +1184,8 @@ export default function MessagesPage() {
                   </div>
                   <button
                     onClick={cancelMedia}
+                    type="button"
+                    aria-label="Remove attachment"
                     disabled={isSending}
                     className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center shadow hover:bg-red-600 z-10"
                   >
@@ -1198,7 +1228,7 @@ export default function MessagesPage() {
                     <>
                       <div className="fixed inset-0 z-10" onClick={() => setShowAttachmentMenu(false)} />
                       <div className="absolute bottom-full left-0 mb-3 bg-surface border border-border shadow-xl rounded-2xl overflow-hidden z-20 p-2 w-56 animate-in fade-in slide-in-from-bottom-2 duration-150">
-                        <div className="text-[11px] font-mono uppercase tracking-wider text-gray-400 px-3 py-1 mb-1">
+                        <div className="text-[11px] font-mono uppercase tracking-wider text-gray-600 px-3 py-1 mb-1">
                           Attach
                         </div>
                         <button
@@ -1212,7 +1242,7 @@ export default function MessagesPage() {
                           <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
                             <ImageIcon className="w-4 h-4" />
                           </div>
-                          <span className="font-medium">Photos & Videos</span>
+                          <span className="font-medium">Photos, video & audio</span>
                         </button>
 
                         <button
@@ -1280,6 +1310,7 @@ export default function MessagesPage() {
                         showAttachmentMenu ? 'bg-gray-200 text-heading' : 'text-gray-500 hover:text-heading hover:bg-gray-100'
                       }`}
                       title="Add Attachment"
+                      aria-expanded={showAttachmentMenu}
                     >
                       <Plus className={`w-5 h-5 transition-transform ${showAttachmentMenu ? 'rotate-45' : ''}`} />
                     </button>
@@ -1287,14 +1318,14 @@ export default function MessagesPage() {
                     {/* Hidden Inputs */}
                     <input
                       type="file"
-                      accept="image/*,video/*"
+                      accept="image/*,video/*,audio/*"
                       className="hidden"
                       ref={fileInputRef}
                       onChange={handleFileSelect}
                     />
                     <input
                       type="file"
-                      accept="*/*"
+                      accept={documentAccept}
                       className="hidden"
                       ref={docInputRef}
                       onChange={handleDocSelect}
@@ -1302,11 +1333,12 @@ export default function MessagesPage() {
 
                     <input
                       type="text"
+                      aria-label={replyingTo ? "Type your reply" : "Type a message"}
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
                       disabled={isSending}
                       placeholder={replyingTo ? "Type your reply..." : "Type a message..."}
-                      className="flex-1 bg-gray-100 border-none rounded-full px-5 py-2.5 text-sm text-heading focus:outline-none focus:ring-2 focus:ring-accent/50"
+                      className="min-w-0 flex-1 bg-gray-100 border-none rounded-full px-5 py-2.5 text-sm text-heading focus:outline-none focus:ring-2 focus:ring-accent/50"
                     />
 
                     <button

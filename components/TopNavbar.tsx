@@ -178,7 +178,7 @@ export default function TopNavbar({ user, profile }: Props) {
                 <Search className="w-3.5 h-3.5 mr-2 text-muted group-hover:text-accent transition-colors" />
                 <span>SEARCH TECHMON...</span>
               </div>
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-muted bg-background border border-border rounded">⌘K</kbd>
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-gray-600 bg-background border border-border rounded">⌘K</kbd>
             </button>
           </div>
         )}
@@ -245,7 +245,7 @@ export default function TopNavbar({ user, profile }: Props) {
 
               {/* Mobile Only Header Actions */}
               <div className="flex md:hidden items-center gap-2">
-                <Link href="/messages" className="relative p-2 rounded-lg text-heading">
+                <Link href="/messages" aria-label="Messages" className="relative p-2 rounded-lg text-heading">
                   <MessageCircle className="w-5 h-5 stroke-2" />
                   {unreadMessagesCount > 0 && (
                     <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-accent rounded-full" />
@@ -256,6 +256,7 @@ export default function TopNavbar({ user, profile }: Props) {
               {/* User Avatar Link */}
               <Link
                 href={profile?.username ? `/profile/${profile.username}` : "/onboarding"}
+                aria-label={profile?.username ? "Your profile" : "Set up your profile"}
                 className="w-8.5 h-8.5 rounded-full overflow-hidden border border-heading/30 hover:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all block shadow-2xs hover:scale-105 active:scale-95"
               >
                 {profile?.avatar_url ? (
@@ -295,7 +296,8 @@ export default function TopNavbar({ user, profile }: Props) {
 
             if (item.href) {
               return (
-                <Link key={item.label} href={item.href} className="flex-1 flex justify-center">
+                <Link key={item.label} href={item.href} aria-label={item.label}
+                  aria-current={isActive ? "page" : undefined} className="flex-1 flex justify-center">
                   {content}
                 </Link>
               );

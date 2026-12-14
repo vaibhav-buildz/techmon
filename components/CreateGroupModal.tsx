@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect, useEffectEvent } from "react";
 import { supabase } from "@/lib/supabase";
@@ -274,7 +276,7 @@ export default function CreateGroupModal({
             
             {coverUrl ? (
               <div className="relative h-40 rounded-xl overflow-hidden border border-border group">
-                <img src={coverUrl} alt="Cover Preview" className="w-full h-full object-cover" />
+                <Image src={coverUrl} alt="Cover Preview" fill unoptimized className="object-cover" />
                 <button
                   type="button"
                   onClick={() => {

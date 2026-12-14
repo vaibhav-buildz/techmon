@@ -113,3 +113,10 @@ All 17 migration checksums and the isolated target guards passed locally. The [h
 - Local Storage accepted a 5 MiB avatar fixture and rejected one byte over the limit. Lint reported zero errors and 13 warnings after moving seven fixed-layout covers and thumbnails to direct, sized Image components. Remaining warnings cover media that retains its existing sizing or direct rendering behavior.
 - The embedded SQL suite verifies selected legacy schema differences before applying the forward migrations. Two independent Docker restores exercised forward replay and pre-upgrade rollback with matching synthetic Storage bytes. See the [database audit](DATABASE_AUDIT.md#autonomous-local-migration-and-rollback-rehearsal).
 - An axe-core scan of the isolated production build at 390 px and 1,440 px found contrast issues on sign-in and sign-up. The revised colors cleared the scanned WCAG A and AA rules on both pages at both widths. The landing and recovery routes had no violations in the same ruleset. None of the four routes overflowed horizontally. The scan covers those pages and rules.
+
+## Message attachment and accessibility follow-up
+
+- Local browser checks cover a signed document download, WebM or MP4 video metadata, WAV audio metadata, unsupported and empty files, a 320 px attachment composer, and recovery from an upload interruption, message rejection, failed cleanup and lost send response. The unit test verifies the attachment validator at 50 MiB and one byte above it.
+- The open attachment menu and conversation passed the configured axe-core WCAG A and AA rules at 320 and 1,440 px with no horizontal overflow. The fixes named icon-only links, gave the conversation history a keyboard focus target and increased contrast for muted text.
+- Ten image lint warnings remain after converting three fixed-layout previews and profile images. Signed or variably sized media retain direct native rendering.
+- Physical-device testing, live OAuth, hosted SMTP and production database compatibility require separate verification. See the [release gates](RELEASE_READINESS_REPORT.md) and the [mobile feed measurements](PERFORMANCE_REPORT.md#mobile-feed-follow-up).

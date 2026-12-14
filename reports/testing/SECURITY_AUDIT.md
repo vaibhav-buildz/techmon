@@ -1,5 +1,7 @@
 # Security audit
 
+Message attachment validation now checks the browser-reported media type and size before uploading. Document bytes use an octet-stream content type and the recipient downloads them through a short-lived signed URL. Browser validation does not inspect file contents. The existing private bucket and row policies remain the authorization boundary. Cleanup uses the uploader's authenticated Storage client and queues a retry in the originating browser after a confirmed rejection or unsend.
+
 The review used source inspection, read-only hosted catalog checks, dependency audit and defensive regressions with synthetic records in embedded PostgreSQL. Production probes were confined to ordinary public HTTPS requests. Private account contents were outside the verification scope.
 
 | Area | Evidence | Status |

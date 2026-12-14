@@ -72,3 +72,7 @@ The attachment and moderation cases deliberately interrupt a local service reque
 | `components/SwitchAccountModal.tsx:88` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `components/TopNavbar.tsx:118` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
 | `components/TopNavbar.tsx:262` | Avatar uses a dynamic user URL with the existing CSS dimensions and fallback. |
+
+## Message attachment follow-up
+
+Rejected file types and sizes are reported before upload. The composer keeps a draft until the message row is confirmed. Within an attachment draft, retries reuse the same object path and row ID, so recovery can recognize a committed send without creating a duplicate. Confirmed rejections and unsent attachments use the Storage API for deletion and retry failed deletions on reload or browser reconnect. Cleanup entries are stored in the originating browser. A browser or tab that disappears before a failure is classified can still leave an unreferenced object.

@@ -68,7 +68,7 @@ export default function MessageAttachment({ message, isMine }: { message: Messag
           <Mic className="w-4 h-4" aria-hidden="true" />
           <span className="text-xs font-mono uppercase tracking-wider">Voice Note</span>
         </div>
-        <audio controls src={url} className="w-full max-w-xs h-10 rounded" />
+        <audio controls aria-label="Voice note" preload="metadata" src={url} className="w-full max-w-xs h-10 rounded" />
       </div>
     );
   }
@@ -76,7 +76,7 @@ export default function MessageAttachment({ message, isMine }: { message: Messag
   return (
     <div className="mb-2 -mx-1 -mt-1 overflow-hidden rounded-xl">
       {type === "video" ? (
-        <video src={url} controls className="w-full max-h-64 object-cover" />
+        <video src={url} controls aria-label="Video attachment" preload="metadata" className="w-full max-h-64 object-cover" />
       ) : (
         // Signed private URLs are fetched directly by the browser.
         <img src={url} alt="Attachment" className="w-full max-h-64 object-cover" />

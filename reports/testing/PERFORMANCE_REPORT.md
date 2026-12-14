@@ -94,3 +94,14 @@ The experiments were reverted. None beat the fresh LCP baseline, and two increas
 ## Autonomous local production samples
 
 Two captured throttled mobile samples on the isolated production build measured LCP of 4,324 and 4,800 ms, CLS of 0.041, and INP of 88 ms. Neither sample horizontally overflowed at 390×844. These observations do not establish a new performance baseline.
+
+## Mobile feed follow-up
+
+Five fresh Chromium mobile contexts per build loaded 240 synthetic posts at 390×844 with 4× CPU throttling, 100 ms latency, 1.6 Mbps download and 0.75 Mbps upload. Each run measured one **Load more posts** interaction. This smaller fixture has its own baseline.
+
+| Build | Median LCP | Median CLS | Median INP |
+| --- | ---: | ---: | ---: |
+| Existing feed | 2,872 ms | 0 | 40 ms |
+| Deferred edit and report dialogs | 2,936 ms | 0 | 48 ms |
+
+The existing feed measured 2,808, 2,864, 2,876, 2,872 and 2,984 ms LCP. The experiment measured 2,932, 2,932, 2,988, 2,936 and 3,060 ms. CLS peaked at 0.041 in both builds. The experiment was reverted after LCP and INP both increased.

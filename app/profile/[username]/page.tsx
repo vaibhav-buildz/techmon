@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import type { PostRow } from "@/lib/types";
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useEffect, useState, useCallback } from "react";
@@ -689,9 +691,12 @@ export default function ProfilePage() {
             >
               <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden border-4 border-surface bg-surface shadow-md">
                 {profile.avatar_url ? (
-                  <img
+                  <Image
                     src={profile.avatar_url}
                     alt={profile.name}
+                    width={144}
+                    height={144}
+                    unoptimized
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -959,10 +964,12 @@ export default function ProfilePage() {
                     {/* Project Cover / Header */}
                     <div className="h-40 w-full bg-slate-900 overflow-hidden relative shrink-0 border-b border-border">
                       {proj.image_url ? (
-                        <img
+                        <Image
                           src={proj.image_url}
                           alt={proj.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          fill
+                          unoptimized
+                          className="object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       ) : (
                         <div className="w-full h-full bg-gradient-to-br from-slate-900 via-neutral-900 to-stone-900 flex flex-col items-center justify-center p-4 text-center">
@@ -1163,6 +1170,7 @@ export default function ProfilePage() {
             />
             <button
               onClick={() => setAvatarViewerOpen(false)}
+              aria-label="Close profile photo"
               className="absolute top-4 right-4 p-2 text-white/80 hover:text-white bg-black/40 rounded-full"
             >
               <X className="w-6 h-6" />
