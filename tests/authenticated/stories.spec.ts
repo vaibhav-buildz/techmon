@@ -16,8 +16,15 @@ test("a follower sees a published story until expiry and can still open its prof
 
     const viewer = await audience.newPage();
     await Promise.all([signIn(page, owner), signIn(viewer, visitor)]);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: () => Promise.reject(new DOMException("Synthetic camera permission denial", "NotAllowedError")),
+      });
+    });
     await page.goto("/");
     await page.getByRole("button", { name: "Add story" }).click();
+    await expect(page.getByRole("dialog", { name: "Create story" })).toBeVisible();
+    await expect(page.getByText(/Camera access denied/)).toBeVisible();
     await page.locator('input[type="file"][accept="image/*,video/*"]').setInputFiles({
       name: "synthetic-story.png",
       mimeType: "image/png",
@@ -71,6 +78,58 @@ test("a follower sees a published story until expiry and can still open its prof
     if (objects.error) throw objects.error;
     if (objects.data.length > 0) {
       const removed = await bucket.remove(objects.data.map((object) => `${owner.id}/${object.name}`));
+      if (removed.error) throw removed.error;
+    }
+  }
+});
+
+test("a synthetic camera stream can capture and upload a story", async ({ page, browserName, hasTouch, accounts }) => {
+  test.skip(browserName !== "chromium", "Deterministic canvas camera fixture runs in Chromium");
+  const { owner, admin } = accounts;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 128;
+        const ctx = canvas.getContext("2d")!;
+        const stream = canvas.captureStream(15);
+        const timer = setInterval(() => {
+          if (!stream.active) return clearInterval(timer);
+          ctx.fillStyle = "#324e7f";
+          ctx.fillRect(0, 0, 128, 128);
+        }, 50);
+        return stream;
+      },
+    });
+  });
+  const bucket = admin.storage.from("stories");
+  try {
+    await signIn(page, owner);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Add story" }).click();
+    const video = page.locator("video").last();
+    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.videoWidth)).toBe(128);
+    const capture = page.getByRole("button", { name: "Capture", exact: true });
+    const textTool = page.getByRole("button", { name: "Add Text" });
+    if (hasTouch) {
+      await capture.tap();
+      await textTool.tap();
+    } else {
+      await capture.click();
+      await textTool.click();
+    }
+    await page.getByPlaceholder("Type text...").fill("Synthetic camera story");
+    await page.getByRole("button", { name: "Share to Story" }).click();
+    await expect(page.getByRole("button", { name: "Share to Story" })).toHaveCount(0);
+    const stored = await admin.from("stories").select("media_type, media_url").eq("user_id", owner.id).single();
+    if (stored.error) throw stored.error;
+    expect(stored.data.media_type).toBe("image");
+    expect(new URL(stored.data.media_url).origin).toBe("http://127.0.0.1:41421");
+  } finally {
+    const objects = await bucket.list(owner.id);
+    if (objects.error) throw objects.error;
+    if (objects.data.length) {
+      const removed = await bucket.remove(objects.data.map(object => `${owner.id}/${object.name}`));
       if (removed.error) throw removed.error;
     }
   }

@@ -301,6 +301,14 @@ test("INT-09 public media enforces uploader folders and permitted types", async 
   try {
     assert.ok((await bucket(outsider).upload(path, image, { contentType: "image/png" })).error);
     assert.ok((await bucket(sender).upload(path, "invalid mime", { contentType: "text/plain" })).error);
+    const oversized = Buffer.alloc(5 * 1024 * 1024 + 1);
+    image.copy(oversized);
+    const rejected = await bucket(sender).upload(path, oversized, { contentType: "image/png" });
+    assert.ok(rejected.error, "Avatar bucket must reject a file over 5 MiB");
+    result(await bucket(sender).upload(path, oversized.subarray(0, -1), { contentType: "image/png" }));
+    const atLimit = result(await bucket(sender).download(path));
+    assert.equal(atLimit.size, 5 * 1024 * 1024);
+    result(await bucket(sender).remove([path]));
     result(await bucket(sender).upload(path, image, { contentType: "image/png" }));
     await bucket(outsider).remove([path]);
     assert.deepEqual(Buffer.from(await result(await bucket(sender).download(path)).arrayBuffer()), image);

@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
@@ -324,7 +326,7 @@ function ProjectModalContent({
 
             {imageUrl ? (
               <div className="relative w-full h-44 border border-border bg-background rounded-xl overflow-hidden group shadow-inner">
-                <img src={imageUrl} alt="Project Preview" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                <Image src={imageUrl} fill sizes="(max-width: 767px) 100vw, 560px" unoptimized alt="Project Preview" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-end p-3">
                   <button
                     type="button"

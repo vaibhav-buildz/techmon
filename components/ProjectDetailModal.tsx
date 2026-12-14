@@ -60,8 +60,9 @@ export default function ProjectDetailModal({
         {/* Cover Header */}
         <div className="relative w-full h-56 md:h-64 bg-slate-900 overflow-hidden shrink-0 border-b border-border">
           {project.image_url ? (
-            <img
+            <Image
               src={project.image_url}
+              fill sizes="(max-width: 767px) 100vw, 720px" unoptimized
               alt={project.title}
               className="w-full h-full object-cover"
             />

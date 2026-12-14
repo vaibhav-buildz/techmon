@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect, useCallback } from "react";
 import { X, Check, Sparkles, AlertCircle } from "lucide-react";
@@ -229,8 +231,9 @@ function CreateHighlightModalContent({
                           muted
                         />
                       ) : (
-                        <img
+                        <Image
                           src={story.media_url}
+                          fill sizes="180px" unoptimized
                           alt=""
                           className="w-full h-full object-cover"
                         />

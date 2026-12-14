@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -442,8 +444,9 @@ export default function GroupDetailPage() {
           {/* Cover Header */}
           <div className="h-44 sm:h-64 bg-gradient-to-r from-neutral-800 via-neutral-900 to-black relative">
             {group.cover_url ? (
-              <img
+              <Image
                 src={group.cover_url}
+                fill sizes="100vw" unoptimized
                 alt={group.name}
                 className="w-full h-full object-cover"
               />
@@ -702,8 +705,9 @@ export default function GroupDetailPage() {
                               className="flex items-center gap-3 group"
                             >
                               {post.profiles?.avatar_url ? (
-                                <img
+                                <Image
                                   src={post.profiles.avatar_url}
+                                  width={40} height={40} unoptimized
                                   alt={post.profiles.name}
                                   className="w-10 h-10 rounded-full object-cover border border-border group-hover:border-accent transition-colors"
                                 />
@@ -776,8 +780,9 @@ export default function GroupDetailPage() {
                         className="flex items-center gap-3 group"
                       >
                         {m.profile?.avatar_url ? (
-                          <img
+                          <Image
                             src={m.profile.avatar_url}
+                            width={40} height={40} unoptimized
                             alt={m.profile.name}
                             className="w-10 h-10 rounded-full object-cover border border-border group-hover:border-accent transition-colors"
                           />

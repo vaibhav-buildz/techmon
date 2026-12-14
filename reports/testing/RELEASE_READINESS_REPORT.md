@@ -2,6 +2,8 @@
 
 **Production release is blocked.** The live deployment remains `f364650` and automatic deployments from `master` remain disabled. Local verification is tracked in the [final test report](FINAL_TEST_REPORT.md).
 
+The autonomous local milestone uses the existing Docker stack, synthetic fixtures and the isolated production build. It does not require hosted resources or provider credentials. Simulated OAuth, local Mailpit and the modeled schema rehearsal provide local evidence only. Live-provider delivery and managed operational equivalence remain separate release decisions.
+
 Read-only hosted catalog evidence is current. The release owner still needs a dedicated hosted Preview backend, a reviewed and rehearsed migration and recovery plan on that backend, and live OAuth and email verification. The [deployment checklist](DEPLOYMENT_CHECKLIST.md) and [production release runbook](../../docs/deployment.md#production-release-runbook) contain the current gates and operator procedure.
 
 ## Historical verification

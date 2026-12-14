@@ -90,3 +90,7 @@ The same five-run mobile fixture measured the current `34580f7` baseline and thr
 | Render a single inline contributor panel | 3,532 ms | 0.041 | 32 ms |
 
 The experiments were reverted. None beat the fresh LCP baseline, and two increased median INP. The earlier CLS improvement remains in the retained feed implementation.
+
+## Autonomous local production samples
+
+Two captured throttled mobile samples on the isolated production build measured LCP of 4,324 and 4,800 ms, CLS of 0.041, and INP of 88 ms. Neither sample horizontally overflowed at 390×844. These observations do not establish a new performance baseline.

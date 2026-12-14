@@ -209,10 +209,13 @@ export default function MessagesPage() {
     fetchUserAndConversations();
   }, [router]);
 
+  const [reconnectVersion, setReconnectVersion] = useState(0);
+
   // Fetch active conversation messages and mark as read
   useEffect(() => {
     if (!currentUser || !activeConversationId) return;
 
+    let active = true;
     const fetchMessages = async () => {
       const { data, error } = await supabase
         .from("messages")
@@ -220,6 +223,7 @@ export default function MessagesPage() {
         .eq("conversation_id", activeConversationId)
         .order("created_at", { ascending: true });
 
+      if (!active) return;
       if (error) {
         console.error("Could not load conversation messages:", error);
         return;
@@ -261,8 +265,9 @@ export default function MessagesPage() {
       window.dispatchEvent(new Event("notificationsRead"));
     };
 
-    fetchMessages();
-  }, [currentUser, activeConversationId]);
+    void fetchMessages();
+    return () => { active = false; };
+  }, [currentUser, activeConversationId, reconnectVersion]);
 
   // Realtime subscription
   const getOrFetchNextVisibleMessage = async (
@@ -331,6 +336,7 @@ export default function MessagesPage() {
 
   useEffect(() => {
     if (!currentUser) return;
+    let subscribed = false;
 
     const channel = supabase
       .channel('messages-channel')
@@ -384,7 +390,11 @@ export default function MessagesPage() {
           await handleRealtimeUpdate(payload.new as Message);
         }
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED") return;
+        if (subscribed) setReconnectVersion((version) => version + 1);
+        subscribed = true;
+      });
 
     return () => {
       supabase.removeChannel(channel);
@@ -472,7 +482,8 @@ export default function MessagesPage() {
     if (e) e.preventDefault();
     if (!currentUser || !activeConversationId || isSending) return;
 
-    const content = customPayload ? customPayload.content : newMessage.trim();
+    const submittedDraft = newMessage;
+    const content = customPayload ? customPayload.content : submittedDraft.trim();
     const currentMediaType = customPayload ? customPayload.media_type : mediaType;
     const currentMediaFile = customPayload ? null : mediaFile;
     const replyToId = replyingTo ? replyingTo.id : undefined;
@@ -516,10 +527,9 @@ export default function MessagesPage() {
       uploadedMediaUrl = filePath;
     }
 
-    setNewMessage("");
-
     const tempId = `temp-${Date.now()}`;
     const tempMediaUrl = mediaPreview;
+    const previousPreview = conversations.find(c => c.id === activeConversationId)?.lastMessage;
 
     // Build Optimistic Message
     const optimisticMsg: Message = {
@@ -577,9 +587,15 @@ export default function MessagesPage() {
     if (error) {
       console.error("Failed to send message", error);
       setMessages(prev => prev.filter(m => m.id !== tempId));
+      setConversations(prev => prev.map(conversation => conversation.id === activeConversationId && conversation.lastMessage?.id === tempId
+        ? { ...conversation, lastMessage: previousPreview }
+        : conversation));
       setSendError({ conversationId: activeConversationId, message: "The message could not be sent." });
     } else if (data) {
-      setMessages(prev => prev.map(m => m.id === tempId ? data as Message : m));
+      if (!customPayload) setNewMessage(draft => draft === submittedDraft ? "" : draft);
+      setMessages(prev => prev.some(m => m.id === data.id)
+        ? prev.filter(m => m.id !== tempId)
+        : prev.map(m => m.id === tempId ? data as Message : m));
     }
     setIsSending(false);
   };

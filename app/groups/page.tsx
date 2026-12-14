@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -305,8 +307,9 @@ export default function GroupsPage() {
                 {/* Cover Image or Gradient */}
                 <div className="relative h-36 bg-gradient-to-r from-neutral-800 via-neutral-900 to-black overflow-hidden border-b border-border">
                   {group.cover_url ? (
-                    <img
+                    <Image
                       src={group.cover_url}
+                      fill sizes="(max-width: 767px) 100vw, 420px" unoptimized
                       alt={group.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />

@@ -43,6 +43,16 @@ test("a direct message reaches the recipient live and is marked read", async ({ 
     expect(conversationId).toBeTruthy();
 
     let subscribed = false;
+    let paused = false;
+    let disconnect: (() => Promise<void>) | undefined;
+    await recipientPage.routeWebSocket("ws://127.0.0.1:41421/realtime/v1/websocket*", (socket) => {
+      if (paused) return socket.close({ code: 1012 });
+      const server = socket.connectToServer();
+      disconnect = async () => {
+        await socket.close({ code: 1012 });
+        await server.close();
+      };
+    });
     recipientPage.on("websocket", (socket) => {
       if (new URL(socket.url()).pathname !== "/realtime/v1/websocket") return;
       socket.on("framereceived", ({ payload }) => {
@@ -60,7 +70,17 @@ test("a direct message reaches the recipient live and is marked read", async ({ 
     await expect.poll(() => subscribed, { timeout: 10_000 }).toBe(true);
 
     const content = `Live test message ${randomUUID()}`;
-    await senderPage.getByPlaceholder("Type a message...").fill(content);
+    const draft = senderPage.getByPlaceholder("Type a message...");
+    const messagesRoute = "http://127.0.0.1:41421/rest/v1/messages?*";
+    await senderPage.route(messagesRoute, route => route.request().method() === "POST"
+      ? route.fulfill({ status: 400, json: { message: "Synthetic send failure" } })
+      : route.fallback());
+    await draft.fill(content);
+    await senderPage.getByRole("button", { name: "Send message", exact: true }).click();
+    await expect(senderPage.getByText("The message could not be sent.", { exact: true })).toBeVisible();
+    await expect(draft).toHaveValue(content);
+    await expect(recipientPage.getByText(content, { exact: true })).toHaveCount(0);
+    await senderPage.unroute(messagesRoute);
     await senderPage.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(recipientPage.getByText(content, { exact: true }).last()).toBeVisible({ timeout: 10_000 });
 
@@ -70,6 +90,25 @@ test("a direct message reaches the recipient live and is marked read", async ({ 
       if (error) throw error;
       return data;
     }).toEqual([{ sender_id: sender.id, read: true }]);
+
+    paused = true;
+    if (!disconnect) throw new Error("Expected an active Realtime socket");
+    await disconnect();
+    const missed = `Reconnect test message ${randomUUID()}`;
+    const inserted = await admin.from("messages").insert({
+      conversation_id: conversationId, sender_id: sender.id, content: missed,
+    });
+    if (inserted.error) throw inserted.error;
+    await expect(recipientPage.getByText(missed, { exact: true })).toHaveCount(0);
+    paused = false;
+    await expect(recipientPage.getByText(missed, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(recipientPage.getByText(missed, { exact: true })).toHaveCount(1);
+    await expect.poll(async () => {
+      const { data, error } = await admin.from("messages").select("read")
+        .eq("conversation_id", conversationId).eq("content", missed).single();
+      if (error) throw error;
+      return data.read;
+    }).toBe(true);
   } finally {
     await recipientContext.close();
     for (const id of users) {

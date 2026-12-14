@@ -169,6 +169,28 @@ test("a simulated OAuth consent denial leaves the browser signed out", async ({ 
   await expect(page).toHaveURL(/\/login$/);
 });
 
+for (const [provider, label] of [["google", "Google"], ["github", "GitHub"]]) {
+  authenticatedTest(`simulated ${label} consent returns through the local Auth callback`, async ({ page, baseURL, accounts }) => {
+    const callback = new URL("/auth/callback", baseURL).toString();
+    const generated = await accounts.admin.auth.admin.generateLink({
+      type: "magiclink", email: accounts.owner.email, options: { redirectTo: callback },
+    });
+    if (generated.error) throw generated.error;
+    const verification = new URL(generated.data.properties.action_link);
+    expect(verification.origin).toBe(localApi);
+    await page.route("https://**/*", route => route.abort("blockedbyclient"));
+    await page.route(`${localApi}/auth/v1/authorize?*`, async (route) => {
+      const url = new URL(route.request().url());
+      expect(url.searchParams.get("provider")).toBe(provider);
+      expect(url.searchParams.get("redirect_to")).toBe(callback);
+      await route.fulfill({ status: 302, headers: { location: verification.toString() } });
+    });
+    await page.goto("/login");
+    await page.getByRole("button", { name: `Sign in with ${label}` }).click();
+    await expect(page).toHaveURL(`/profile/${accounts.owner.username}`);
+  });
+}
+
 authenticatedTest("an expired cached session renews through local Auth", async ({ page, accounts }) => {
   await signIn(page, accounts.owner);
   await page.addInitScript(() => {

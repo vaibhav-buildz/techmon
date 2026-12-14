@@ -648,7 +648,8 @@ function CameraCaptureContent({
   const activeText = textOverlays.find((t) => t.id === activeTextId);
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black flex items-center justify-center">
+    <div role="dialog" aria-label={mode === "story" ? "Create story" : "Capture media"}
+      className="fixed inset-0 z-[70] bg-black flex items-center justify-center">
       {/* Hidden canvas for frame capture */}
       <canvas ref={canvasRef} className="hidden" />
 
