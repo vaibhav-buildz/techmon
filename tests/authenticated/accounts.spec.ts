@@ -183,7 +183,13 @@ for (const [provider, label] of [["google", "Google"], ["github", "GitHub"]]) {
       const url = new URL(route.request().url());
       expect(url.searchParams.get("provider")).toBe(provider);
       expect(url.searchParams.get("redirect_to")).toBe(callback);
-      await route.fulfill({ status: 302, headers: { location: verification.toString() } });
+      // WebKit on Linux rejects intercepted HTTP redirects. Return a consent
+      // response that navigates to the same local Auth verification URL.
+      const destination = JSON.stringify(verification.toString()).replaceAll("<", "\\u003c");
+      await route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><script>location.replace(${destination})</script>`,
+      });
     });
     await page.goto("/login");
     await page.getByRole("button", { name: `Sign in with ${label}` }).click();
